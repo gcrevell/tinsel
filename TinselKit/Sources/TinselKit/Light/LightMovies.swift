@@ -37,6 +37,15 @@ public struct MovieStorage: Decodable, Sendable, Equatable {
 
 public let maxMovieNameLength = 15
 
+/// The name without spaces around it, or an error if a light can't store it.
+public func checkedMovieName(_ name: String) throws -> String {
+    let name = name.trimmingCharacters(in: .whitespaces)
+    guard (1...maxMovieNameLength).contains(name.count) else {
+        throw LightError("A movie name needs 1 to \(maxMovieNameLength) characters, not \(name.count)")
+    }
+    return name
+}
+
 extension Light {
     public func movies() async throws -> MovieStorage {
         try await call("GET", "movies")
@@ -50,25 +59,13 @@ extension Light {
     /// Stores a movie of RGB frames, one after another, then plays it unless `play` is false.
     @discardableResult
     public func upload(name: String, fps: Int, ledCount: Int, frames: Data, play: Bool = true) async throws -> Movie {
-        let name = name.trimmingCharacters(in: .whitespaces)
-        guard (1...maxMovieNameLength).contains(name.count) else {
-            throw LightError("A movie name needs 1 to \(maxMovieNameLength) characters, not \(name.count)")
-        }
+        let name = try checkedMovieName(name)
         let frameSize = ledCount * 3
         guard !frames.isEmpty, frameSize > 0, frames.count % frameSize == 0 else {
             throw LightError("Movie data is \(frames.count) bytes, not a whole number of \(ledCount)-LED RGB frames")
         }
         let frameCount = frames.count / frameSize
-
-        let stored = try await movies()
-        guard stored.movies.count < stored.maxMovies else {
-            throw LightError("\(host) already holds \(stored.maxMovies) movies, its limit. Delete some in the Twinkly app.")
-        }
-        guard frameCount <= stored.usableFrames else {
-            throw LightError(
-                "\(host) has room for \(stored.usableFrames) more frames, and this movie needs \(frameCount). "
-                    + "Make it shorter or lower its frame rate.")
-        }
+        try await checkRoom(forFrames: frameCount)
 
         let uniqueID = UUID().uuidString
         let descriptor = NewMovie(
@@ -83,6 +80,19 @@ extension Light {
             try await playMovie(movie.id)
         }
         return movie
+    }
+
+    /// Fails, saying why, if the light can't store another movie of `frameCount` frames.
+    public func checkRoom(forFrames frameCount: Int) async throws {
+        let stored = try await movies()
+        guard stored.movies.count < stored.maxMovies else {
+            throw LightError("\(host) already holds \(stored.maxMovies) movies, its limit. Delete some in the Twinkly app.")
+        }
+        guard frameCount <= stored.usableFrames else {
+            throw LightError(
+                "\(host) has room for \(stored.usableFrames) more frames, and this movie needs \(frameCount). "
+                    + "Make it shorter or lower its frame rate.")
+        }
     }
 }
 
