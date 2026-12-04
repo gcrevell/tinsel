@@ -58,3 +58,13 @@ struct LightControlTests {
         #expect(await fake.name == "Tree")
     }
 }
+
+extension LightControlTests {
+    @Test func readsHowTheLightIsSet() async throws {
+        let light = light
+        try await light.setBrightness(60)
+        #expect(try await light.status()
+            == LightStatus(mode: ModeState(mode: .movie, movieID: 0, movieName: "Glow"), brightness: 60, color: RGB(red: 0, green: 0, blue: 0)))
+        #expect(await fake.logins == 1)
+    }
+}
