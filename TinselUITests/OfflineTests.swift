@@ -17,6 +17,7 @@ final class OfflineTests: XCTestCase {
         app.staticTexts["Christmas Tree"].tap()
         XCTAssert(app.images["Offline"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.switches["Power"].isEnabled)
+        XCTAssertFalse(app.sliders["Brightness"].isEnabled)
         let reason = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Tree Right: The request timed out.")).firstMatch
         XCTAssert(reason.waitForExistence(timeout: 5))
         keepScreenshot("offline-controls")

@@ -27,19 +27,21 @@ final class ControlTests: XCTestCase {
         let brightness = app.sliders["Brightness"]
         XCTAssert(waitUntil(brightness, is: "80%"))
         brightness.adjust(toNormalizedSliderPosition: 0.3)
-        let status = app.staticTexts["Glow · 80%"]
-        XCTAssert(status.waitForNonExistence(timeout: 5), "The status still says 80% after dimming.")
+        XCTAssert(app.staticTexts["Glow · 80%"].waitForNonExistence(timeout: 5), "The status still says 80% after dimming.")
         let level = brightness.value as? String ?? ""
-        XCTAssertNotEqual(level, "80%")
-        XCTAssert(app.staticTexts["Glow · \(level)"].exists)
+        let dimmed = app.staticTexts["Glow · \(level)"]
+        XCTAssert(dimmed.exists, "The status doesn't say \(level) like the slider.")
         keepScreenshot("tree-dimmed")
-        app.switches["Power"].switches.firstMatch.tap()
-        XCTAssert(waitUntil(app.switches["Power"], is: "0"))
+        let power = app.switches["Power"].switches.firstMatch
+        power.tap()
+        XCTAssert(dimmed.waitForNonExistence(timeout: 5), "The tree didn't turn off.")
         XCTAssert(brightness.isEnabled)
         XCTAssertEqual(brightness.value as? String, level)
-        app.switches["Power"].switches.firstMatch.tap()
+        power.tap()
+        XCTAssert(dimmed.waitForExistence(timeout: 5), "The tree didn't turn back on at \(level).")
         showLightsList(app)
-        XCTAssert(app.staticTexts["Glow · \(level)"].waitForExistence(timeout: 5), "The list doesn't show the tree at \(level).")
+        let row = app.cells.containing(.switch, identifier: "Christmas Tree")
+        XCTAssert(row.staticTexts["Glow · \(level)"].waitForExistence(timeout: 5), "The list doesn't show the tree at \(level).")
     }
 
     func testShowsALightAndTurnsItsStageWithSidewaysDragsOnly() {
