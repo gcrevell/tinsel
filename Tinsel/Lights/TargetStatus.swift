@@ -39,16 +39,23 @@ struct TargetThumbnail: View {
     var body: some View {
         let points = model.points(for: target) ?? []
         PointCloud(
-            points: points, colors: Array(repeating: glow, count: points.count).flatMap { $0 },
+            points: points, colors: state.glow(count: points.count),
             camera: StageCamera(yaw: -0.62, pitch: 0.12), showsGrid: false, radius: 1, dotScale: 0.3)
             .opacity(state.isOn ? 1 : 0.3)
             .clipShape(.rect(cornerRadius: 11))
             .overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(.white.opacity(0.08)) }
             .accessibilityHidden(true)
     }
+}
+
+extension TargetState {
+    /// Each LED lit the colour the target's showing, or warm white for anything else, dimmed with its brightness.
+    func glow(count: Int) -> [UInt8] {
+        Array(repeating: glow, count: count).flatMap { $0 }
+    }
 
     private var glow: [UInt8] {
-        guard case .on(let status) = state else { return [90, 90, 100] }
+        guard case .on(let status) = self else { return [90, 90, 100] }
         let rgb = status.mode.mode == .color ? status.color : .warmWhite
         let level = 0.35 + 0.65 * Double(status.brightness) / 100
         return [rgb.red, rgb.green, rgb.blue].map { UInt8(Double(min(max($0, 0), 255)) * level) }
