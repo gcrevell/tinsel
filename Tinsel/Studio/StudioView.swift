@@ -21,6 +21,7 @@ struct StudioView: View {
                             Section("Effect") { EffectGrid() }.panelRow()
                             Section("\(studio.effect.name) Settings") { EffectSettings() }.panelRow()
                             MovieSettings(target: target).panelRow()
+                            UploadButton(target: target)
                         }
                         .themedListBackground()
                         .frame(width: isWide ? 380 : nil)
