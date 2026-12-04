@@ -70,6 +70,8 @@ public actor DemoLights: LightTransport {
             light.color = try JSONDecoder().decode(RGB.self, from: body)
         case ("GET", "led/effects"):
             reply = ["effects_number": 5]
+        case ("GET", "led/effects/current"):
+            reply = ["preset_id": light.effectID]
         case ("POST", "led/effects/current"):
             light.effectID = fields["effect_id"] as? Int ?? light.effectID
         case ("POST", "device_name"):

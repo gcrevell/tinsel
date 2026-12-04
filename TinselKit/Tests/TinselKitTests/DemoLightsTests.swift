@@ -26,6 +26,13 @@ struct DemoLightsTests {
         #expect(try await light.gestalt().deviceName == "Garage")
     }
 
+    @Test func playsAnEffect() async throws {
+        let light = Light(host: "demo-porch", transport: demo)
+        #expect(try await light.status().effectID == 0)
+        try await light.playEffect(3)
+        #expect(try await light.status().effectID == 3)
+    }
+
     @Test func storesAMovieAndAnewLayout() async throws {
         let light = Light(host: "demo-window", transport: demo)
         try await light.upload(name: "Fade", fps: 10, ledCount: 250, frames: Data(count: 250 * 3 * 4))
