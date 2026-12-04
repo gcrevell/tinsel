@@ -7,7 +7,8 @@ struct AddLightSheet: View {
     @State private var address = ""
     @State private var adding: Task<Void, Never>?
     @State private var problem: String?
-    @FocusState private var typing: Bool
+    @State private var found: [DiscoveredLight]?
+    @State private var couldntLook: String?
 
     var body: some View {
         NavigationStack {
@@ -20,7 +21,6 @@ struct AddLightSheet: View {
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .multilineTextAlignment(.trailing)
-                            .focused($typing)
                             .onSubmit(add)
                     }
                 } footer: {
@@ -43,6 +43,7 @@ struct AddLightSheet: View {
                     }
                     .panelRow()
                 }
+                foundLights
             }
             .themedListBackground()
             .disabled(adding != nil)
@@ -58,10 +59,53 @@ struct AddLightSheet: View {
                         .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty || adding != nil)
                 }
             }
-            .onAppear { typing = true }
             .onDisappear { adding?.cancel() }
         }
         .tint(.accentPrimary)
+    }
+
+    private var foundLights: some View {
+        Section {
+            if let found {
+                ForEach(found, id: \.address) { light in
+                    Button { address = light.address } label: {
+                        HStack(spacing: 12) {
+                            IconTile(systemImage: "lightbulb.led.wide.fill", tint: .stateInfo)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(light.name).foregroundStyle(Color.textPrimary)
+                                Text(light.address)
+                                    .font(.subheadline.monospacedDigit())
+                                    .foregroundStyle(Color.textSecondary)
+                            }
+                            Spacer()
+                            if address == light.address {
+                                Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.accentPrimary)
+                            }
+                        }
+                    }
+                    .accessibilityAddTraits(address == light.address ? .isSelected : [])
+                }
+            } else {
+                Label { Text("Looking for lights…") } icon: { ProgressView() }
+            }
+        } header: {
+            Text("Found on This Network")
+        } footer: {
+            if let couldntLook {
+                Text("Tinsel couldn't look for lights. \(couldntLook)")
+            } else if found?.isEmpty == true {
+                Text("No other lights answered. Check that they're switched on and on the same Wi-Fi as this device.")
+            }
+        }
+        .panelRow()
+        .task {
+            do {
+                found = try await model.lightsToAdd()
+            } catch {
+                found = []
+                couldntLook = error.localizedDescription
+            }
+        }
     }
 
     private func add() {

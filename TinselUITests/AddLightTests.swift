@@ -11,6 +11,7 @@ final class AddLightTests: XCTestCase {
         app.buttons["Add Light"].tap()
         let address = app.textFields.firstMatch
         XCTAssert(address.waitForExistence(timeout: 5))
+        address.tap()
         address.typeText("demo-attic")
         app.buttons["Add"].tap()
         let problem = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "No light answered at demo-attic.")).firstMatch
@@ -23,6 +24,7 @@ final class AddLightTests: XCTestCase {
         app.buttons["Add Light"].tap()
         let address = app.textFields.firstMatch
         XCTAssert(address.waitForExistence(timeout: 5))
+        address.tap()
         keepScreenshot("add-light")
         address.typeText("demo-porch\n")
         XCTAssert(app.navigationBars["Lights"].waitForExistence(timeout: 5))
@@ -38,9 +40,24 @@ final class AddLightTests: XCTestCase {
         onPage.tap()
         let address = app.textFields.firstMatch
         XCTAssert(address.waitForExistence(timeout: 5))
+        address.tap()
         address.typeText("demo-porch\n")
         XCTAssert(app.staticTexts["Porch"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.navigationBars["Add Light"].exists)
         XCTAssertFalse(app.staticTexts["No Lights Yet"].exists)
+    }
+
+    func testAddsALightFoundOnTheNetwork() {
+        let app = XCUIApplication.demo(noLights: true)
+        app.navigationBars["Lights"].buttons["Add Light"].tap()
+        let porch = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Porch'")).firstMatch
+        XCTAssert(porch.waitForExistence(timeout: 5), "The demo's Porch wasn't found.")
+        porch.tap()
+        XCTAssertEqual(app.textFields.firstMatch.value as? String, "demo-porch")
+        XCTAssert(porch.isSelected)
+        keepScreenshot("add-light-found")
+        app.buttons["Add"].tap()
+        XCTAssert(app.navigationBars["Add Light"].waitForNonExistence(timeout: 5), "Adding Porch didn't close the sheet.")
+        XCTAssert(app.staticTexts["Porch"].exists)
     }
 }
