@@ -24,6 +24,7 @@ struct StudioView: View {
                         .frame(width: isWide ? 380 : nil)
                     }
                 }
+                .toolbar { ToolbarItem(placement: .primaryAction) { TargetMenu(target: target) } }
                 .task(id: target) { await model.loadLayouts(target) }
             } else {
                 ContentUnavailableView(
@@ -59,6 +60,29 @@ struct StudioStage: View {
                 ProgressView().tint(.white)
             }
         }
+    }
+}
+
+struct TargetMenu: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Studio.self) private var studio
+    let target: Target
+
+    var body: some View {
+        Menu {
+            Picker("Play On", selection: Binding(get: { target }, set: { studio.target = $0 })) {
+                ForEach(model.library.groups) { Text($0.name).tag(Target.group($0.id)) }
+                ForEach(model.library.lights) { Text($0.name).tag(Target.light($0.id)) }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(model.name(of: target))
+                Image(systemName: "chevron.down").font(.caption.weight(.bold))
+            }
+            .fontWeight(.semibold)
+        }
+        .accessibilityLabel("Play On")
+        .accessibilityValue(model.name(of: target))
     }
 }
 
