@@ -31,7 +31,7 @@ struct AppModelTests {
         #expect(model.library.lights.isEmpty)
     }
 
-    @Test func addsNothingOnceCancelled() async throws {
+    @Test func addsNothingOnceCanceled() async throws {
         let model = AppModel(file: nil, transport: Slow(light: FakeLight()))
         let adding = Task { try await model.addLight(host: "a") }
         adding.cancel()
@@ -102,7 +102,7 @@ struct Unreachable: LightTransport {
     }
 }
 
-/// Answers after a moment, even once the task that asked has been cancelled.
+/// Answers after a moment, even once the task that asked has been canceled.
 struct Slow: LightTransport {
     let light: FakeLight
 

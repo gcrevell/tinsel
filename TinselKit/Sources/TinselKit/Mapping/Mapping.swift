@@ -23,21 +23,21 @@ public enum Side: Int, Sendable, CaseIterable {
 public struct MappingView: Sendable {
     public var side: Side
     /// The guide line the trunk was lined up with, in image heights from the left.
-    public var centre: Double
+    public var center: Double
     /// One for each LED in the group, nil where it wasn't found.
     public var spots: [Spot?]
 
-    public init(side: Side, centre: Double, spots: [Spot?]) {
+    public init(side: Side, center: Double, spots: [Spot?]) {
         self.side = side
-        self.centre = centre
+        self.center = center
         self.spots = spots
     }
 }
 
 public enum Mapping {
     /// The group's layout: x and z from -1 to 1, y from 0 at the lowest LED to 1 at the highest. `wires` is each
-    /// light's LED count, in group order. An LED no photo found, or found far from both its neighbours, goes between
-    /// its neighbours on the same wire.
+    /// light's LED count, in group order. An LED no photo found, or found far from both its neighbors, goes between
+    /// its neighbors on the same wire.
     public static func layout(from views: [MappingView], wires: [Int]) throws -> [Layout.Point] {
         let count = wires.reduce(0, +)
         guard Set(views.map(\.side)).count >= 2 else { throw LightError("Map at least two sides of the tree") }
@@ -50,7 +50,7 @@ public enum Mapping {
             let (scale, offset) = try heightFit(of: view, to: heights.map(average))
             let acrossFrontAndBack = view.side == .front || view.side == .back
             let sign: Double = view.side == .front || view.side == .left ? 1 : -1
-            var across = view.spots.map { $0.map { sign * scale * ($0.x - view.centre) } }
+            var across = view.spots.map { $0.map { sign * scale * ($0.x - view.center) } }
             let earlier = (acrossFrontAndBack ? xs : zs).map(average)
             let shifts = zip(earlier, across).compactMap { old, new in old.flatMap { old in new.map { old - $0 } } }
             if shifts.count >= 3 {

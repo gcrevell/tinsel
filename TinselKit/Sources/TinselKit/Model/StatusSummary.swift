@@ -21,7 +21,7 @@ extension LightStatus {
     public var summary: String {
         switch mode.mode {
         case .movie: mode.movieName.flatMap { $0.isEmpty ? nil : $0 } ?? "Movie"
-        case .color: color == .warmWhite ? "Warm white" : "Colour"
+        case .color: color == .warmWhite ? "Warm white" : "Color"
         case .effect: "Effect"
         case .playlist: "Playlist"
         case .realtime: "Live"

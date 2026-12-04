@@ -1,7 +1,7 @@
 import Foundation
 
 extension Mapping {
-    /// How many times the gaps between nearby LEDs a spot can be from both neighbours before it's taken for a
+    /// How many times the gaps between nearby LEDs a spot can be from both neighbors before it's taken for a
     /// reflection or another light.
     static let strayGap = 5.0
     static let nearbyGaps = 10
@@ -19,19 +19,19 @@ extension Mapping {
             return hypot(p.x - q.x, p.y - q.y) / Double(b - a)
         }
         let steps = pairs.map(step)
-        var neighbours: [Int: Int] = [:]
-        var farNeighbours: [Int: Int] = [:]
+        var neighbors: [Int: Int] = [:]
+        var farNeighbors: [Int: Int] = [:]
         for (k, (a, b)) in pairs.enumerated() {
             let nearby = steps[max(0, k - nearbyGaps)...min(steps.count - 1, k + nearbyGaps)].sorted()
-            neighbours[a, default: 0] += 1
-            neighbours[b, default: 0] += 1
+            neighbors[a, default: 0] += 1
+            neighbors[b, default: 0] += 1
             if steps[k] > strayGap * nearby[nearby.count / 2] {
-                farNeighbours[a, default: 0] += 1
-                farNeighbours[b, default: 0] += 1
+                farNeighbors[a, default: 0] += 1
+                farNeighbors[b, default: 0] += 1
             }
         }
         var view = view
-        for (i, far) in farNeighbours where far == neighbours[i] {
+        for (i, far) in farNeighbors where far == neighbors[i] {
             view.spots[i] = nil
         }
         return view

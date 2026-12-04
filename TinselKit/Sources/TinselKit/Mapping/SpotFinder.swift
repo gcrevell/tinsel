@@ -1,4 +1,4 @@
-/// A greyscale photo: one byte of brightness per pixel, row by row from the top left.
+/// A grayscale photo: one byte of brightness per pixel, row by row from the top left.
 public struct LumaImage: Sendable {
     public var width: Int
     public var height: Int
