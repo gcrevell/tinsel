@@ -24,7 +24,11 @@ public actor DemoLights: LightTransport {
 
     public static let hosts = ["demo-tree-left", "demo-tree-right", "demo-window", "demo-porch"]
 
-    public init() {
+    private let unplugged: Set<String>
+
+    /// Lights in `unplugged` never answer, as if they'd been switched off at the wall.
+    public init(unplugged: Set<String> = []) {
+        self.unplugged = unplugged
         for (host, light) in lights {
             lights[host]?.movies = ["Glow", "Candy Cane", "Sparkle"].enumerated().map { id, name in
                 Movie(id: id, name: name, uniqueID: "DEMO-\(id)", ledsPerFrame: light.layout.count, frameCount: 60, fps: 12)
@@ -33,6 +37,9 @@ public actor DemoLights: LightTransport {
     }
 
     public func send(_ request: LightRequest, to host: String) async throws -> LightResponse {
+        if unplugged.contains(host) {
+            throw URLError(.timedOut, userInfo: [NSLocalizedDescriptionKey: "The request timed out."])
+        }
         guard var light = lights[host] else {
             throw URLError(.cannotFindHost, userInfo: [NSLocalizedDescriptionKey: "A server with the specified hostname could not be found."])
         }
@@ -128,8 +135,11 @@ public actor DemoLights: LightTransport {
 
 extension AppModel {
     /// A model of the demo lights, with the two strings on the tree grouped.
-    public static func demo() -> AppModel {
-        let model = AppModel(file: nil, transport: DemoLights())
+    public static func demo(unplugged: Set<String> = []) -> AppModel {
+        precondition(
+            unplugged.isSubset(of: DemoLights.hosts),
+            "Only demo lights can be unplugged: \(DemoLights.hosts.joined(separator: ", ")).")
+        let model = AppModel(file: nil, transport: DemoLights(unplugged: unplugged))
         let lights = zip(DemoLights.hosts, [("Tree Left", 400), ("Tree Right", 400), ("Window", 250), ("Porch", 200)])
         for (host, (name, ledCount)) in lights {
             model.library.add(SavedLight(id: host, host: host, name: name, ledCount: ledCount))

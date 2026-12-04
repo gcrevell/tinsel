@@ -50,4 +50,11 @@ struct DemoLightsTests {
         #expect(model.reach.values.allSatisfy { if case .online = $0 { true } else { false } })
         #expect(model.reach.count == 4)
     }
+
+    @Test func timesOutForAnUnpluggedLight() async throws {
+        let model = AppModel.demo(unplugged: ["demo-porch"])
+        await model.refresh()
+        #expect(model.state(of: .light("demo-porch")) == .offline("The request timed out."))
+        #expect(model.state(of: .light("demo-window")).isOn)
+    }
 }

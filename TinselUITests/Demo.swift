@@ -2,9 +2,9 @@ import XCTest
 
 extension XCUIApplication {
     /// Every UI test runs on the demo lights, so tapping through Tinsel never changes a real light.
-    static func demo() -> XCUIApplication {
+    static func demo(unplugging hosts: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo"]
+        app.launchArguments = ["-demo"] + hosts.flatMap { ["-unplug", $0] }
         app.launch()
         return app
     }
