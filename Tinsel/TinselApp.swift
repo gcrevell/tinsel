@@ -17,6 +17,9 @@ struct TinselApp: App {
         guard arguments.contains("-demo") else {
             return AppModel(file: LibraryFile(url: .applicationSupportDirectory.appending(path: "library.json")))
         }
+        if arguments.contains("-no-lights") {
+            return AppModel(file: nil, transport: DemoLights())
+        }
         let unplugged = zip(arguments, arguments.dropFirst()).filter { $0.0 == "-unplug" }.map(\.1)
         return .demo(unplugged: Set(unplugged))
     }

@@ -27,4 +27,12 @@ final class LightsListTests: XCTestCase {
         XCTAssert(waitUntil(app.switches["Tree Left"], is: "1"))
         XCTAssertEqual(app.staticTexts.matching(identifier: "Glow · 80%").count, 3)
     }
+
+    func testEmptyPageHasNothingToScroll() {
+        let app = XCUIApplication.demo(noLights: true)
+        XCTAssert(app.staticTexts["No Lights Yet"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.collectionViews.firstMatch.exists)
+        XCTAssertFalse(app.scrollViews.firstMatch.exists)
+        keepScreenshot("no-lights")
+    }
 }
