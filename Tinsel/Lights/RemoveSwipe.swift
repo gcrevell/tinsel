@@ -31,7 +31,11 @@ struct RemoveSwipe: ViewModifier {
         case .group:
             return "Its lights stay in Tinsel."
         case .light(let id):
-            let leaving = model.library.group(containing: id).map { "It also leaves \($0.name). " } ?? ""
+            let leaving = model.library.group(containing: id).map { group in
+                group.lightIDs.count > 2
+                    ? "It also leaves \(group.name). "
+                    : "\(group.name) is deleted too, since only one of its lights would be left. "
+            } ?? ""
             return leaving + "The light keeps playing. To control it again, add it by its IP address."
         }
     }
