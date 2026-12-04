@@ -21,6 +21,7 @@ struct StudioView: View {
                             Section("Effect") { EffectGrid() }.panelRow()
                             Section("\(studio.effect.name) Settings") { EffectSettings() }.panelRow()
                             MovieSettings(target: target).panelRow()
+                            LiveToggle(target: target).panelRow()
                             UploadButton(target: target)
                         }
                         .themedListBackground()
@@ -29,6 +30,7 @@ struct StudioView: View {
                 }
                 .toolbar { ToolbarItem(placement: .primaryAction) { TargetMenu(target: target) } }
                 .task(id: target) { await model.loadLayouts(target) }
+                .modifier(LivePlayback(target: target))
             } else {
                 ContentUnavailableView(
                     "No Lights Yet", systemImage: "wand.and.sparkles",

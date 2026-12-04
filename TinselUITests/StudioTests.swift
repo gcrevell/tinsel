@@ -102,6 +102,23 @@ final class StudioTests: XCTestCase {
         XCTAssert(app.staticTexts["Spiral · 80%"].waitForExistence(timeout: 5), "The tree isn't playing Spiral.")
     }
 
+    func testPlaysLiveUntilYouLeaveTheStudio() {
+        let app = XCUIApplication.demo()
+        app.buttons["Studio"].firstMatch.tap()
+        app.buttons["Spiral"].tap()
+        let live = app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Live'")).firstMatch
+        let list = app.collectionViews.firstMatch
+        live.scrollIntoView(in: list)
+        XCTAssert(live.label.contains("Plays on Christmas Tree as you edit"))
+        live.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        let playing = app.switches.matching(NSPredicate(format: "label CONTAINS 'Playing on Christmas Tree'")).firstMatch
+        XCTAssert(playing.waitForExistence(timeout: 5), "Live didn't start.")
+        keepScreenshot("studio-live")
+        app.buttons["Lights"].firstMatch.tap()
+        app.staticTexts["Christmas Tree"].tap()
+        XCTAssert(app.staticTexts["Glow · 80%"].waitForExistence(timeout: 5), "The tree didn't go back to Glow.")
+    }
+
     func testAsksForALightFirst() {
         let app = XCUIApplication.demo(noLights: true)
         app.buttons["Studio"].firstMatch.tap()

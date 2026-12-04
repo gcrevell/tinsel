@@ -39,6 +39,7 @@ struct UploadButton: View {
 
     private func send(_ upload: Upload) async {
         isUploading = true
+        studio.isLive = false
         defer { isUploading = false }
         do {
             try await model.upload(studio, to: upload.target)
