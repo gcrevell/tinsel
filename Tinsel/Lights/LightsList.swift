@@ -3,10 +3,11 @@ import TinselKit
 
 struct LightsList: View {
     @Environment(AppModel.self) private var model
+    @Binding var selection: Target?
     @State private var addingLight = false
 
     var body: some View {
-        List {
+        List(selection: $selection) {
             if !model.library.groups.isEmpty {
                 Section("Groups") {
                     ForEach(model.library.groups) { row(.group($0.id)) }
@@ -20,6 +21,7 @@ struct LightsList: View {
                 .panelRow()
             }
         }
+        .listStyle(.insetGrouped)
         .themedListBackground()
         .overlay {
             if model.library.lights.isEmpty {
@@ -37,7 +39,6 @@ struct LightsList: View {
         .toolbar {
             Button("Add Light", systemImage: "plus") { addingLight = true }
         }
-        .navigationDestination(for: Target.self) { ControlView(target: $0) }
         .sheet(isPresented: $addingLight) { AddLightSheet() }
         .refreshable { await model.refresh() }
         .task(id: model.library.lights) { await model.loadLayouts() }
