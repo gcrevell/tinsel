@@ -1,0 +1,57 @@
+import Foundation
+
+public enum TargetState: Equatable, Sendable {
+    case unknown
+    /// Why, naming each light that's offline in a group.
+    case offline(String)
+    case off
+    case on(LightStatus)
+}
+
+extension AppModel {
+    /// How a light or group is, from the last time Tinsel asked. A group is on when any of its lights is.
+    public func state(of target: Target) -> TargetState {
+        let members = members(of: target)
+        var statuses: [LightStatus] = []
+        var problems: [String] = []
+        for light in members {
+            switch reach[light.id] {
+            case nil: return .unknown
+            case .offline(let reason): problems.append(members.count == 1 ? reason : "\(light.name): \(reason)")
+            case .online(let status): statuses.append(status)
+            }
+        }
+        if !problems.isEmpty { return .offline(problems.joined(separator: "\n")) }
+        guard let status = statuses.first(where: { $0.mode.mode != .off }) else {
+            return statuses.isEmpty ? .unknown : .off
+        }
+        return .on(status)
+    }
+
+    /// Turns every light in `target` off, or back on to what it was last playing.
+    public func setPower(_ target: Target, on: Bool) async {
+        let modes = Dictionary(uniqueKeysWithValues: members(of: target).map {
+            (connection(to: $0).host, lastOnModes[$0.id] ?? .movie)
+        })
+        await perform(target) { light in try await light.setMode(on ? modes[light.host] ?? .movie : .off) }
+    }
+
+    /// Reads the layout of each light in `target`, or of every light, that Tinsel hasn't read yet.
+    public func loadLayouts(_ target: Target? = nil) async {
+        let missing = (target.map(members(of:)) ?? library.lights).filter { layouts[$0.id] == nil }.map { ($0.id, connection(to: $0)) }
+        await withTaskGroup(of: (String, Layout?).self) { group in
+            for (id, light) in missing {
+                group.addTask { (id, try? await light.layout()) }
+            }
+            for await (id, layout) in group { layouts[id] = layout }
+        }
+    }
+
+    /// Every LED in `target`, or nil until each light's layout has been read and fits its LEDs.
+    public func points(for target: Target) -> [LEDPoint]? {
+        let members = members(of: target)
+        let layouts = members.compactMap { self.layouts[$0.id] }
+        guard !members.isEmpty, layouts.count == members.count else { return nil }
+        return try? lightGroup(target).points(from: layouts)
+    }
+}
