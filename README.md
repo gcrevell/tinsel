@@ -1,6 +1,6 @@
 # Tinsel
 
-An iPhone and iPad app that controls Twinkly lights over the local network, with no cloud account. It groups lights so they act as one, maps where every LED is with the camera, and designs patterns that follow that 3D shape. For now it's an empty SwiftUI app.
+An iPhone and iPad app that controls Twinkly lights over the local network, with no cloud account. It groups lights so they act as one, maps where every LED is with the camera, and designs patterns that follow that 3D shape. So far it lists your lights and groups, shows what each is playing, and turns them on and off.
 
 ## Requirements
 
