@@ -20,6 +20,19 @@ struct AppModelTests {
         #expect(status.mode.mode == .movie)
     }
 
+    @Test func saysWhenNoLightAnswers() async throws {
+        let model = AppModel(file: nil, transport: FakeLights(lights: [:]))
+        await #expect(throws: LightError(
+            "No light answered at 10.0.0.9. Check that it's switched on and on the same Wi-Fi as this device. (No fake light at 10.0.0.9)"
+        )) {
+            try await model.addLight(host: " 10.0.0.9 ")
+        }
+        await #expect(throws: LightError("Type the light's IP address, like 10.0.0.21.")) {
+            try await model.addLight(host: " ")
+        }
+        #expect(model.library.lights.isEmpty)
+    }
+
     @Test func keepsTheLibraryBetweenLaunches() async throws {
         let model = model
         try await model.addLight(host: "a")
