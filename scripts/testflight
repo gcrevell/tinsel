@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
-# Archives Tinsel and uploads it to App Store Connect for TestFlight.
+# Tests TinselKit in a Release build, then archives Tinsel and uploads it to App Store Connect for TestFlight.
 # Usage: DEVELOPMENT_TEAM=<team ID> [TINSEL_BUNDLE_ID=<bundle ID>] scripts/testflight
 set -euo pipefail
 
 : "${DEVELOPMENT_TEAM:?Set DEVELOPMENT_TEAM to your 10-character team ID, from developer.apple.com/account under Membership details.}"
 
 cd "$(dirname "$0")/.."
+
+echo "Testing TinselKit in a Release build"
+swift test --package-path TinselKit -c release -Xswiftc -enable-testing || {
+  echo "TinselKit's tests failed in a Release build, so nothing was uploaded. Fix them, then run scripts/testflight again." >&2
+  exit 1
+}
+
 build_number="$(date -u +%Y%m%d.%H%M)"
 archive=build/Tinsel.xcarchive
 export_options=build/ExportOptions.plist
