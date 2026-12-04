@@ -67,7 +67,7 @@ struct MappingCaptureTests {
         var photographed: [Int] = []
         let view = try await model.capture(
             .group(tree.id), from: .right, with: GridCamera(shown: shown, hosts: ["first", "second"])
-        ) { photographed.append($0.count) }
+        ) { photographed.append($0.spots.count) }
         #expect(view.side == .right)
         #expect(view.center == 0.5)
         #expect(photographed == Array(1...8))
@@ -94,8 +94,8 @@ struct MappingCaptureTests {
         let model = try await model()
         let camera = GridCamera(shown: shown, hosts: ["first", "second"])
         let capturing = Task {
-            try await model.capture(.group(tree.id), from: .front, with: camera) { spots in
-                if spots.count == 2 { withUnsafeCurrentTask { $0?.cancel() } }
+            try await model.capture(.group(tree.id), from: .front, with: camera) { view in
+                if view.spots.count == 2 { withUnsafeCurrentTask { $0?.cancel() } }
             }
         }
         await #expect(throws: CancellationError.self) { try await capturing.value }
