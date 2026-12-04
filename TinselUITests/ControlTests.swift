@@ -20,4 +20,13 @@ final class ControlTests: XCTestCase {
         XCTAssert(waitUntil(app.switches["Tree Left"], is: "0"))
         XCTAssert(waitUntil(app.switches["Window"], is: "1"))
     }
+
+    func testShowsALightsColourAndTurnsItsStage() {
+        let app = XCUIApplication.demo()
+        app.staticTexts["Window"].tap()
+        XCTAssert(waitUntil(app.switches["Power"], is: "1"))
+        XCTAssert(app.staticTexts["Warm white · 80%"].waitForExistence(timeout: 5))
+        app.descendants(matching: .any)["3D preview of every LED. Drag to turn it."].swipeLeft()
+        keepScreenshot("window-controls")
+    }
 }

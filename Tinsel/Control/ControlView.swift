@@ -5,6 +5,7 @@ import TinselKit
 struct ControlView: View {
     @Environment(AppModel.self) private var model
     let target: Target
+    @State private var readLayouts = false
 
     var body: some View {
         let state = model.state(of: target)
@@ -33,6 +34,7 @@ struct ControlView: View {
         .task {
             await model.refresh(target)
             await model.loadLayouts(target)
+            readLayouts = true
         }
     }
 
@@ -54,6 +56,11 @@ struct ControlView: View {
                 .foregroundStyle(.white.opacity(0.3))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityLabel("Offline")
+        } else if readLayouts {
+            ContentUnavailableView(
+                "No Layout", systemImage: "cube.transparent",
+                description: Text("Tinsel couldn't read where the LEDs are, so it can't draw them."))
+                .environment(\.colorScheme, .dark)
         } else {
             ProgressView()
                 .tint(.white)
