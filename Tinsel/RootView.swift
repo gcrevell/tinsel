@@ -14,6 +14,9 @@ struct RootView: View {
             Tab("Studio", systemImage: "wand.and.sparkles") {
                 NavigationStack { StudioView() }
             }
+            Tab("Map", systemImage: "cube.transparent") {
+                NavigationStack { MapList() }
+            }
         }
         .environment(studio)
         .tint(.accentPrimary)
