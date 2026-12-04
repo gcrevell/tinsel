@@ -6,9 +6,17 @@ actor FakeLight: LightTransport {
     var name = "Tree"
     var ledCount = 4
     var ledProfile = "RGB"
+    var layout = Layout(source: "3d", coordinates: (0..<4).map { .init(x: Double($0) / 4, y: 0.5, z: 0) })
+    private(set) var token: String?
+    private(set) var logins = 0
+    private(set) var challenges: [Data] = []
     private(set) var calls: [String] = []
     private var codes: [String: Int] = [:]
     private var statuses: [String: Int] = [:]
+
+    func expireToken() {
+        token = "expired"
+    }
 
     func answer(_ path: String, code: Int) {
         codes[path] = code
@@ -24,6 +32,10 @@ actor FakeLight: LightTransport {
 
     func send(_ request: LightRequest, to host: String) async throws -> LightResponse {
         calls.append("\(request.method) \(request.path)")
+        let openPaths: Set = ["login", "gestalt", "fw/version"]
+        if !openPaths.contains(request.path) && request.token != token {
+            return LightResponse(status: 401, body: Data())
+        }
         if let status = statuses[request.path] {
             return LightResponse(status: status, body: Data())
         }
@@ -37,10 +49,21 @@ actor FakeLight: LightTransport {
 
     private func reply(to request: LightRequest, body: [String: Any]) throws -> [String: Any]? {
         switch (request.method, request.path) {
+        case ("POST", "login"):
+            logins += 1
+            challenges.append(Data(base64Encoded: body["challenge"] as? String ?? "") ?? Data())
+            let token = Data(String(format: "tok%05d", logins).utf8).base64EncodedString()
+            self.token = token
+            return ["authentication_token": token, "challenge-response": "response", "authentication_token_expires_in": 14400]
+        case ("POST", "verify"):
+            return body["challenge-response"] as? String == "response" ? [:] : nil
         case ("GET", "gestalt"):
             return ["device_name": name, "number_of_led": ledCount, "led_profile": ledProfile, "product_code": "TWS400STP"]
         case ("GET", "fw/version"):
             return ["version": "2.8.15"]
+        case ("GET", "led/layout/full"):
+            let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(layout)) as? [String: Any]
+            return encoded
         default:
             return nil
         }
