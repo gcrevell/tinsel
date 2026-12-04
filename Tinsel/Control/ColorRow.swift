@@ -7,9 +7,6 @@ struct ColorRow: View {
     let target: Target
     @State private var pickerColor = RGB.warmWhite.color
     @State private var picked: RGB?
-    @State private var choosing: RGB?
-    @State private var sending: Task<Void, Never>?
-    @State private var taps = 0
 
     static let presets: [(name: String, rgb: RGB)] = [
         ("Warm white", .warmWhite),
@@ -23,7 +20,7 @@ struct ColorRow: View {
 
     var body: some View {
         let state = model.state(of: target)
-        let shown = picked ?? choosing ?? state.color
+        let shown = picked ?? model.choosing[target].map(\.color) ?? state.color
         HStack(spacing: 0) {
             ForEach(Self.presets, id: \.name) { name, rgb in
                 Button { choose(rgb) } label: {
@@ -61,17 +58,8 @@ struct ColorRow: View {
         }
     }
 
-    /// Sends a color once the one before has been shown, skipping any tapped since, so the lights end up on the last one.
     private func choose(_ rgb: RGB) {
         picked = nil
-        choosing = rgb
-        taps += 1
-        let previous = sending, tap = taps
-        sending = Task {
-            await previous?.value
-            guard taps == tap else { return }
-            await model.setColor(target, to: rgb)
-            if taps == tap { choosing = nil }
-        }
+        model.choose(.color(rgb), for: target)
     }
 }
