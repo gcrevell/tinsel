@@ -14,6 +14,13 @@ actor FakeLight: LightTransport {
     private(set) var brightness: Int?
     private(set) var color = ["red": 0, "green": 0, "blue": 0]
     private(set) var effectID = 0
+    var availableFrames = 100
+    var maxMovies = 55
+    private(set) var movies: [[String: Any]] = [
+        ["id": 0, "name": "Glow", "unique_id": "GLOW", "descriptor_type": "rgb_raw", "leds_per_frame": 4, "frames_number": 2, "fps": 12]
+    ]
+    private(set) var uploads: [Data] = []
+    private var pendingMovie: [String: Any]?
     private(set) var token: String?
     private(set) var logins = 0
     private(set) var challenges: [Data] = []
@@ -35,6 +42,11 @@ actor FakeLight: LightTransport {
 
     func set(ledProfile: String) {
         self.ledProfile = ledProfile
+    }
+
+    func set(availableFrames: Int, maxMovies: Int = 55) {
+        self.availableFrames = availableFrames
+        self.maxMovies = maxMovies
     }
 
     func send(_ request: LightRequest, to host: String) async throws -> LightResponse {
@@ -69,7 +81,8 @@ actor FakeLight: LightTransport {
         case ("GET", "fw/version"):
             return ["version": "2.8.15"]
         case ("GET", "led/mode"):
-            return mode == "movie" ? ["mode": mode, "id": movieID, "name": "Glow"] : ["mode": mode]
+            let movie = movies.first { $0["id"] as? Int == movieID }
+            return mode == "movie" ? ["mode": mode, "id": movieID, "name": movie?["name"] ?? ""] : ["mode": mode]
         case ("POST", "led/mode"):
             mode = try #require(body["mode"] as? String)
             return [:]
@@ -91,6 +104,25 @@ actor FakeLight: LightTransport {
             return [:]
         case ("POST", "device_name"):
             name = try #require(body["name"] as? String)
+            return [:]
+        case ("GET", "movies"):
+            return ["movies": movies, "available_frames": availableFrames, "max_capacity": 200, "max": maxMovies]
+        case ("POST", "movies/current"):
+            movieID = try #require(body["id"] as? Int)
+            return [:]
+        case ("POST", "movies/new"):
+            pendingMovie = body
+            return [:]
+        case ("POST", "movies/full"):
+            var movie = try #require(pendingMovie)
+            let frames = try #require(movie["frames_number"] as? Int)
+            let size = try #require(movie["leds_per_frame"] as? Int) * 3 * frames
+            #expect(request.body?.count == size && request.contentType == "application/octet-stream")
+            movie["id"] = movies.count
+            movies.append(movie)
+            uploads.append(request.body ?? Data())
+            availableFrames -= frames
+            pendingMovie = nil
             return [:]
         case ("GET", "led/layout/full"):
             let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(layout)) as? [String: Any]
