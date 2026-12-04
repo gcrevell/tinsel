@@ -6,13 +6,30 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		7B3C9E000000000000000010 /* TinselKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7B3C9E000000000000000011 /* TinselKit */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		7B3C9E000000000000000001 /* Tinsel.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Tinsel.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		7B3C9E000000000000000013 /* Exceptions for "Tinsel" folder in "Tinsel" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 7B3C9E000000000000000006 /* Tinsel */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		7B3C9E000000000000000002 /* Tinsel */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				7B3C9E000000000000000013 /* Exceptions for "Tinsel" folder in "Tinsel" target */,
+			);
 			path = Tinsel;
 			sourceTree = "<group>";
 		};
@@ -23,6 +40,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7B3C9E000000000000000010 /* TinselKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -65,6 +83,7 @@
 			);
 			name = Tinsel;
 			packageProductDependencies = (
+				7B3C9E000000000000000011 /* TinselKit */,
 			);
 			productName = Tinsel;
 			productReference = 7B3C9E000000000000000001 /* Tinsel.app */;
@@ -94,6 +113,9 @@
 			);
 			mainGroup = 7B3C9E000000000000000004;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				7B3C9E000000000000000012 /* XCLocalSwiftPackageReference "TinselKit" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 7B3C9E000000000000000005 /* Products */;
 			projectDirPath = "";
@@ -178,7 +200,10 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Tinsel/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Tinsel;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Tinsel uses the camera to find where each LED is on your lights.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Tinsel controls your Twinkly lights over this network.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -206,7 +231,10 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Tinsel/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Tinsel;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Tinsel uses the camera to find where each LED is on your lights.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Tinsel controls your Twinkly lights over this network.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -247,6 +275,21 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		7B3C9E000000000000000012 /* XCLocalSwiftPackageReference "TinselKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = TinselKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		7B3C9E000000000000000011 /* TinselKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7B3C9E000000000000000012 /* XCLocalSwiftPackageReference "TinselKit" */;
+			productName = TinselKit;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 7B3C9E00000000000000000A /* Project object */;
 }
