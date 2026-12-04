@@ -138,18 +138,3 @@ struct SidewaysPan: UIGestureRecognizerRepresentable {
         }
     }
 }
-
-/// An interactive stage that redraws 30 times a second. `colors` takes how far through its loop the pattern is,
-/// from 0 to 1.
-struct LiveStage: View {
-    let points: [LEDPoint]
-    var loopSeconds = 4.0
-    let colors: (Double) -> [UInt8]
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
-            let seconds = context.date.timeIntervalSinceReferenceDate
-            InteractiveStage(points: points, colors: colors(seconds.truncatingRemainder(dividingBy: loopSeconds) / loopSeconds))
-        }
-    }
-}
