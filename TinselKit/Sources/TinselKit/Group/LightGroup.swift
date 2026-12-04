@@ -75,7 +75,7 @@ public struct LightGroup: Sendable {
     }
 
     /// Waits for every member to finish, then fails naming each light that failed.
-    private func concurrently<T: Sendable>(_ body: @escaping @Sendable (Int) async throws -> T) async throws -> [T] {
+    func concurrently<T: Sendable>(_ body: @escaping @Sendable (Int) async throws -> T) async throws -> [T] {
         let results = await withTaskGroup(of: (Int, Result<T, any Error>).self) { group in
             for i in members.indices {
                 group.addTask {

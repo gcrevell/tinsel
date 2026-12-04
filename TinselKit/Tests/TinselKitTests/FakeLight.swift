@@ -44,6 +44,10 @@ actor FakeLight: LightTransport {
         self.ledProfile = ledProfile
     }
 
+    func set(layout: Layout) {
+        self.layout = layout
+    }
+
     func set(mode: String) {
         self.mode = mode
     }
