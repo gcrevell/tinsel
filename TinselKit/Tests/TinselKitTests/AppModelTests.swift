@@ -84,6 +84,13 @@ struct AppModelTests {
         await model.perform(.light("fake")) { try await $0.setBrightness(30) }
         #expect(model.problem == "fake answered led/out/brightness with HTTP status 500")
     }
+
+    @Test func findsOnlyLightsThatArentAddedYet() async throws {
+        let porch = DiscoveredLight(address: "10.0.0.8", name: "Porch")
+        let model = AppModel(file: nil, transport: fake, findLights: { [DiscoveredLight(address: "fake", name: "Tree"), porch] })
+        try await model.addLight(host: "fake")
+        #expect(try await model.lightsToAdd() == [porch])
+    }
 }
 
 /// Separate fake lights, by host.
