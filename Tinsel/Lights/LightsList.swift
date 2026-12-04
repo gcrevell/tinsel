@@ -54,6 +54,7 @@ struct LightsList: View {
 
     private func row(_ target: Target) -> some View {
         NavigationLink(value: target) { TargetRow(target: target) }
+            .modifier(RemoveSwipe(target: target))
             .listRowBackground(selection == target ? Color.accentPrimary.opacity(0.1) : Color.surfacePanel)
     }
 }

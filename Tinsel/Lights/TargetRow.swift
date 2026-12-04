@@ -31,7 +31,7 @@ struct TargetRow: View {
         let members = model.members(of: target)
         let leds = "\(members.reduce(0) { $0 + $1.ledCount }.formatted()) LEDs"
         switch target {
-        case .group: return "\(members.count) lights · \(leds)"
+        case .group: return "\(members.count == 1 ? "1 light" : "\(members.count) lights") · \(leds)"
         case .light(let id): return model.library.group(containing: id).map { "\(leds) · \($0.name)" } ?? leds
         }
     }
