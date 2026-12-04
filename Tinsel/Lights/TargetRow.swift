@@ -22,7 +22,7 @@ struct TargetRow: View {
             }
             .lineLimit(1)
             Spacer(minLength: 8)
-            Toggle("Power", isOn: power(state))
+            Toggle(model.name(of: target), isOn: power(state))
                 .labelsHidden()
                 .disabled(!state.canTurnOnOrOff)
         }
