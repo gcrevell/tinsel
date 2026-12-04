@@ -16,7 +16,7 @@ public enum Reach: Equatable, Sendable {
 @Observable
 @MainActor
 public final class AppModel {
-    public private(set) var library: Library
+    public internal(set) var library: Library
     public private(set) var reach: [String: Reach] = [:]
     /// The last thing that went wrong, for the app to show.
     public var problem: String?
