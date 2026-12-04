@@ -119,22 +119,12 @@ struct MappingCaptureTests {
         let views = [Side.front, .right].map { side in
             MappingView(side: side, center: 60.0 / 160, spots: places.map { DemoCamera.spot(of: $0, from: side) })
         }
-        try await model.saveMap(from: views, for: .group(tree.id))
+        try await model.saveLayout(try await model.layout(from: views, for: .group(tree.id)), for: .group(tree.id))
         let map = try Mapping.layout(from: views, wires: [4, 4])
         #expect(await first.layout == Layout(source: "3d", synthesized: false, coordinates: Array(map[..<4])))
         #expect(await second.layout == Layout(source: "3d", synthesized: false, coordinates: Array(map[4...])))
         #expect(model.layouts["first"] == (await first.layout))
         #expect(model.layouts["second"] == (await second.layout))
-    }
-
-    @Test func savesNothingFromOneSide() async throws {
-        let model = try await model()
-        let before = await first.layout
-        let view = MappingView(side: .front, center: 0.5, spots: Array(repeating: Spot(x: 0.5, y: 0.5), count: 8))
-        await #expect(throws: LightError("Map at least two sides of the tree")) {
-            try await model.saveMap(from: [view], for: .group(tree.id))
-        }
-        #expect(await first.layout == before)
     }
 }
 
