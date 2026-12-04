@@ -18,17 +18,35 @@ final class GroupTests: XCTestCase {
         XCTAssert(editor.waitForExistence(timeout: 5))
         editor.textFields["Group Name"].tap()
         editor.textFields["Group Name"].typeText("Front")
+        XCTAssertEqual(editor.buttons["Tree Left"].value as? String, "400 LEDs · In Christmas Tree")
         editor.buttons["Window"].tap()
         XCTAssertFalse(app.buttons["Save"].isEnabled, "A group of one light can be saved.")
         editor.buttons["Tree Left"].tap()
         XCTAssert(editor.buttons["Tree Left"].isSelected)
-        XCTAssert(editor.staticTexts["2 lights · 650 LEDs."].exists)
+        XCTAssert(editor.staticTexts["2 lights · 650 LEDs. Tree Left leaves Christmas Tree."].exists)
         keepScreenshot("new-group")
         app.buttons["Save"].tap()
         XCTAssert(row("Front", in: app).staticTexts["2 lights · 650 LEDs"].waitForExistence(timeout: 5))
         XCTAssert(row("Christmas Tree", in: app).staticTexts["1 light · 400 LEDs"].exists)
         XCTAssert(row("Tree Left", in: app).staticTexts["400 LEDs · Front"].exists)
         keepScreenshot("lights-with-new-group")
+    }
+
+    func testSaysWhenANewGroupTakesAllOfAnothersLights() {
+        let app = XCUIApplication.demo()
+        XCTAssert(app.navigationBars["Lights"].waitForExistence(timeout: 5))
+        add("New Group", in: app)
+        let editor = editor(app)
+        XCTAssert(editor.waitForExistence(timeout: 5))
+        editor.textFields["Group Name"].tap()
+        editor.textFields["Group Name"].typeText("Tree")
+        editor.buttons["Tree Left"].tap()
+        editor.buttons["Tree Right"].tap()
+        XCTAssert(editor.staticTexts["2 lights · 800 LEDs. Christmas Tree is deleted, since all its lights move here."].exists)
+        keepScreenshot("new-group-takes-all")
+        app.buttons["Save"].tap()
+        XCTAssert(row("Tree", in: app).staticTexts["2 lights · 800 LEDs"].waitForExistence(timeout: 5))
+        XCTAssertFalse(row("Christmas Tree", in: app).exists)
     }
 
     func testCantMakeAGroupWithoutTwoLights() {
