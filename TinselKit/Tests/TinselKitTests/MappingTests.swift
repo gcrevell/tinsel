@@ -47,6 +47,14 @@ struct MappingTests {
         }
     }
 
+    @Test func saysWhichSideSawEachLEDMostClearly() {
+        var views = [Side.front, .right].map { photo(of: tree, from: $0, distance: 4, lift: 0, miss: 0, hideFarSide: false) }
+        views[1].spots[1]?.strength = 2
+        (views[0].spots[2], views[1].spots[2]) = (nil, nil)
+        views[1].spots[3] = Spot(x: 0.5, y: 0.02, strength: 3)
+        #expect(Array(Mapping.clearestSides(of: views, wires: wires)[..<5]) == [.front, .right, nil, .front, .front])
+    }
+
     @Test func needsTwoSides() {
         let views = [photo(of: tree, from: .front, distance: 4, lift: 0, miss: 0, hideFarSide: false)]
         #expect(throws: LightError("Map at least two sides of the tree")) {

@@ -1,5 +1,14 @@
 import Foundation
 
+/// A light's or group's layout worked out from the sides `capture` found, before it's saved.
+public struct MappedLayout: Sendable {
+    public var points: [Layout.Point]
+    /// The side that saw each LED most clearly, or nil where no side did and it went between its neighbors.
+    public var seenFrom: [Side?]
+
+    public var stage: [LEDPoint] { points.enumerated().map { LEDPoint(x: $1.x, y: $1.y, z: $1.z, index: $0) } }
+}
+
 /// Takes grayscale photos of the tree, like the phone's camera.
 public protocol MappingCamera: Sendable {
     /// How long after a light is sent a frame until a photo shows it.
@@ -48,11 +57,17 @@ extension AppModel {
         }
     }
 
-    /// Works out where each LED of `target` is from the sides `capture` found, and writes each light its share.
-    public func saveMap(from views: [MappingView], for target: Target) async throws {
-        let group = lightGroup(target)
-        let wires = group.members.map(\.ledCount)
-        try await group.setLayout(try await Task.detached { try Mapping.layout(from: views, wires: wires) }.value)
+    /// Works out where each LED of `target` is from the sides `capture` found.
+    public func layout(from views: [MappingView], for target: Target) async throws -> MappedLayout {
+        let wires = lightGroup(target).members.map(\.ledCount)
+        return try await Task.detached {
+            MappedLayout(points: try Mapping.layout(from: views, wires: wires), seenFrom: Mapping.clearestSides(of: views, wires: wires))
+        }.value
+    }
+
+    /// Writes each light of `target` its share of `layout`, then reads the layouts back.
+    public func saveLayout(_ layout: MappedLayout, for target: Target) async throws {
+        try await lightGroup(target).setLayout(layout.points)
         for light in members(of: target) { layouts[light.id] = nil }
         await loadLayouts(target)
     }
