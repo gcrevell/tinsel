@@ -63,6 +63,21 @@ final class UDPReceiver {
         close(descriptor)
     }
 
+    /// Answers the next packet's sender with `reply`, as a light answers a discovery probe.
+    func answerNext(with reply: Data) throws {
+        var buffer = [UInt8](repeating: 0, count: 2048)
+        var sender = sockaddr_storage()
+        var length = socklen_t(MemoryLayout<sockaddr_storage>.size)
+        try withUnsafeMutablePointer(to: &sender) { storage in
+            try storage.withMemoryRebound(to: sockaddr.self, capacity: 1) { address in
+                try #require(recvfrom(descriptor, &buffer, buffer.count, 0, address, &length) >= 0, "No probe arrived")
+                _ = reply.withUnsafeBytes { bytes in
+                    sendto(descriptor, bytes.baseAddress, bytes.count, 0, address, length)
+                }
+            }
+        }
+    }
+
     func receive() throws -> Data {
         var buffer = [UInt8](repeating: 0, count: 2048)
         let count = recv(descriptor, &buffer, buffer.count, 0)
