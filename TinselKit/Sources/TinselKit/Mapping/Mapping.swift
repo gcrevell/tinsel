@@ -36,7 +36,8 @@ public struct MappingView: Sendable {
 
 public enum Mapping {
     /// The group's layout: x and z from -1 to 1, y from 0 at the lowest LED to 1 at the highest. `wires` is each
-    /// light's LED count, in group order. An LED no photo found goes between its neighbours on the same wire.
+    /// light's LED count, in group order. An LED no photo found, or found far from both its neighbours, goes between
+    /// its neighbours on the same wire.
     public static func layout(from views: [MappingView], wires: [Int]) throws -> [Layout.Point] {
         let count = wires.reduce(0, +)
         guard Set(views.map(\.side)).count >= 2 else { throw LightError("Map at least two sides of the tree") }
@@ -45,7 +46,7 @@ public enum Mapping {
         }
         var heights = [[Estimate]](repeating: [], count: count)
         var xs = heights, zs = heights
-        for view in views {
+        for view in views.map({ droppingStrays(from: $0, wires: wires) }) {
             let (scale, offset) = try heightFit(of: view, to: heights.map(average))
             let acrossFrontAndBack = view.side == .front || view.side == .back
             let sign: Double = view.side == .front || view.side == .left ? 1 : -1
