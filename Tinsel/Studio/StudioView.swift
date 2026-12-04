@@ -94,10 +94,15 @@ struct EffectGrid: View {
             ForEach(Effects.all) { effect in
                 let isChosen = effect.id == studio.effectID
                 Button { studio.effectID = effect.id } label: {
-                    Text(effect.name)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(isChosen ? Color.accentPrimary : Color.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                    VStack(spacing: 6) {
+                        EffectSwatch(colors: EffectSwatch.colors[effect.id] ?? [])
+                            .frame(height: 24)
+                            .clipShape(.rect(cornerRadius: 5))
+                        Text(effect.name)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(isChosen ? Color.accentPrimary : Color.textPrimary)
+                    }
+                    .padding(6)
                     .background(isChosen ? Color.accentPrimary.opacity(0.1) : Color.surfaceRaised, in: .rect(cornerRadius: 10))
                     .overlay {
                         RoundedRectangle(cornerRadius: 10)
@@ -110,5 +115,31 @@ struct EffectGrid: View {
             }
         }
         .padding(.vertical, 6)
+    }
+}
+
+/// Each effect's first frame with its default options, on a cylinder unrolled into 18 columns of 5 LEDs.
+struct EffectSwatch: View {
+    static let columns = 18, rows = 5
+    static let colors = Dictionary(uniqueKeysWithValues: Effects.all.map { effect in
+        let points = (0..<columns * rows).map { i in
+            let angle = Double(i / rows) / Double(columns) * 2 * .pi
+            return LEDPoint(x: cos(angle) * 0.6, y: 1 - Double(i % rows) / Double(rows - 1), z: sin(angle) * 0.6, index: i)
+        }
+        return (effect.id, (try? PatternRenderer(effect: effect, options: [:], brightness: 1, points: points).frame(at: 0)) ?? [])
+    })
+    let colors: [UInt8]
+
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.stage))
+            let dx = size.width / Double(Self.columns), dy = size.height / Double(Self.rows), r = min(dx, dy) * 0.36
+            for i in 0..<min(colors.count / 3, Self.columns * Self.rows) {
+                let x = dx * (Double(i / Self.rows) + 0.5), y = dy * (Double(i % Self.rows) + 0.5)
+                let color = Color(red: Double(colors[i * 3]) / 255, green: Double(colors[i * 3 + 1]) / 255, blue: Double(colors[i * 3 + 2]) / 255)
+                context.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(color))
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
