@@ -92,7 +92,7 @@ final class StudioTests: XCTestCase {
         app.buttons["Spiral"].tap()
         let upload = app.buttons["Upload to Lights"]
         let list = app.collectionViews.firstMatch
-        for _ in 0..<6 where !upload.isHittable { list.swipeUp() }
+        upload.scrollIntoView(in: list)
         upload.tap()
         let playing = app.staticTexts["“Spiral” is playing on Christmas Tree, and keeps playing after you close Tinsel."]
         XCTAssert(playing.waitForExistence(timeout: 15), "The upload didn't finish.")
