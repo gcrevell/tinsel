@@ -7,7 +7,7 @@ public actor DemoLights: LightTransport {
         var layout: [Layout.Point]
         var mode: String
         var brightness = 80
-        var color = RGB(red: 255, green: 201, blue: 138)
+        var color = RGB.warmWhite
         var effectID = 0
         var movieID = 0
         var movies: [Movie] = []
