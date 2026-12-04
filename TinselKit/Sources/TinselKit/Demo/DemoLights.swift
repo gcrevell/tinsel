@@ -56,7 +56,7 @@ public actor DemoLights: LightTransport {
         var reply: [String: Any] = [:]
         switch (request.method, request.path) {
         case ("POST", "login"):
-            reply = ["authentication_token": "demo", "challenge-response": "demo"]
+            reply = ["authentication_token": Data(count: 8).base64EncodedString(), "challenge-response": "demo"]
         case ("POST", "verify"):
             break
         case ("GET", "gestalt"):
