@@ -61,7 +61,7 @@ extension TargetState {
         return [rgb.red, rgb.green, rgb.blue].map { UInt8(Double(min(max($0, 0), 255)) * level) }
     }
 
-    /// The colour every LED's showing, or nil while the target's off or playing something else.
+    /// The color every LED's showing, or nil while the target's off or playing something else.
     var color: RGB? {
         if case .on(let status) = self, status.mode.mode == .color { status.color } else { nil }
     }

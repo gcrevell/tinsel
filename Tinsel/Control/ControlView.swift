@@ -33,11 +33,11 @@ struct ControlView: View {
             }
             .panelRow()
             Section {
-                ColourPresets(target: target)
+                ColorPresets(target: target)
             } header: {
-                Text("Colour")
+                Text("Color")
             } footer: {
-                Text("Every LED shows the same colour.")
+                Text("Every LED shows the same color.")
             }
             .panelRow()
         }

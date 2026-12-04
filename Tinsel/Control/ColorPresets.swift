@@ -1,8 +1,8 @@
 import SwiftUI
 import TinselKit
 
-/// Shows one of a few colours on every LED, ringing the one the lights are showing.
-struct ColourPresets: View {
+/// Shows one of a few colors on every LED, ringing the one the lights are showing.
+struct ColorPresets: View {
     @Environment(AppModel.self) private var model
     let target: Target
     @State private var choosing: RGB?
@@ -46,7 +46,7 @@ struct ColourPresets: View {
         .opacity(state.canTurnOnOrOff ? 1 : 0.4)
     }
 
-    /// Sends a colour once the one before has been shown, skipping any tapped since, so the lights end up on the last one.
+    /// Sends a color once the one before has been shown, skipping any tapped since, so the lights end up on the last one.
     private func choose(_ rgb: RGB) {
         choosing = rgb
         taps += 1

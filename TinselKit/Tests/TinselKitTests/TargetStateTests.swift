@@ -54,7 +54,7 @@ struct TargetStateTests {
         #expect(model.brightness(of: tree) == nil)
     }
 
-    @Test func showsAColourOnEveryLightAndTurnsBackOnToIt() async {
+    @Test func showsAColorOnEveryLightAndTurnsBackOnToIt() async {
         let red = RGB(red: 224, green: 16, blue: 47)
         await model.refresh()
         await model.setPower(tree, on: false)
@@ -74,7 +74,7 @@ struct TargetStateTests {
             return
         }
         #expect(status.color == red)
-        #expect(status.summary == "Colour")
+        #expect(status.summary == "Color")
     }
 
     @Test func namesEachLightThatsOffline() async throws {
