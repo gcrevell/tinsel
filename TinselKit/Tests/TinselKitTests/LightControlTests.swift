@@ -1,0 +1,60 @@
+import Foundation
+import Testing
+@testable import TinselKit
+
+struct LightControlTests {
+    let fake = FakeLight()
+    var light: Light { Light(host: "fake", transport: fake) }
+
+    @Test func readsTheModeAndTheMoviePlaying() async throws {
+        let state = try await light.mode()
+        #expect(state == ModeState(mode: .movie, movieID: 0, movieName: "Glow"))
+    }
+
+    @Test func turnsOff() async throws {
+        try await light.setMode(.off)
+        #expect(await fake.mode == "off")
+        #expect(try await light.mode().movieID == nil)
+    }
+
+    @Test func readsFullBrightnessWhenDimmingIsOff() async throws {
+        #expect(try await light.brightness() == 100)
+    }
+
+    @Test func setsBrightnessWithinZeroToAHundred() async throws {
+        let light = light
+        try await light.setBrightness(40)
+        #expect(try await light.brightness() == 40)
+        try await light.setBrightness(140)
+        #expect(await fake.brightness == 100)
+    }
+
+    @Test func showsAColour() async throws {
+        let light = light
+        let warmWhite = RGB(red: 255, green: 180, blue: 100)
+        try await light.showColor(warmWhite)
+        #expect(try await light.color() == warmWhite)
+        #expect(await fake.mode == "color")
+    }
+
+    @Test func playsAnEffect() async throws {
+        let light = light
+        #expect(try await light.effectCount() == 5)
+        try await light.playEffect(3)
+        #expect(await fake.effectID == 3)
+        #expect(await fake.mode == "effect")
+    }
+
+    @Test func renames() async throws {
+        try await light.rename(to: "Porch")
+        #expect(await fake.name == "Porch")
+    }
+
+    @Test func refusesANameLongerThanTheLightKeeps() async throws {
+        let name = String(repeating: "a", count: 33)
+        await #expect(throws: LightError("A light's name needs 1 to 32 characters, not 33")) {
+            try await light.rename(to: name)
+        }
+        #expect(await fake.name == "Tree")
+    }
+}

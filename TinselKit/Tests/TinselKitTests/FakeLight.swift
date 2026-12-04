@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 @testable import TinselKit
 
 /// A stand-in for a light's `/xled/v1` API that keeps its state in memory.
@@ -7,6 +8,12 @@ actor FakeLight: LightTransport {
     var ledCount = 4
     var ledProfile = "RGB"
     var layout = Layout(source: "3d", coordinates: (0..<4).map { .init(x: Double($0) / 4, y: 0.5, z: 0) })
+    private(set) var mode = "movie"
+    private(set) var movieID = 0
+    /// nil until set, as on a light that's never been dimmed.
+    private(set) var brightness: Int?
+    private(set) var color = ["red": 0, "green": 0, "blue": 0]
+    private(set) var effectID = 0
     private(set) var token: String?
     private(set) var logins = 0
     private(set) var challenges: [Data] = []
@@ -61,6 +68,30 @@ actor FakeLight: LightTransport {
             return ["device_name": name, "number_of_led": ledCount, "led_profile": ledProfile, "product_code": "TWS400STP"]
         case ("GET", "fw/version"):
             return ["version": "2.8.15"]
+        case ("GET", "led/mode"):
+            return mode == "movie" ? ["mode": mode, "id": movieID, "name": "Glow"] : ["mode": mode]
+        case ("POST", "led/mode"):
+            mode = try #require(body["mode"] as? String)
+            return [:]
+        case ("GET", "led/out/brightness"):
+            return brightness.map { ["mode": "enabled", "value": $0] } ?? ["mode": "disabled", "value": 0]
+        case ("POST", "led/out/brightness"):
+            #expect(body["mode"] as? String == "enabled" && body["type"] as? String == "A")
+            brightness = try #require(body["value"] as? Int)
+            return [:]
+        case ("GET", "led/color"):
+            return color.merging(["hue": 0, "saturation": 0, "value": 0]) { a, _ in a }
+        case ("POST", "led/color"):
+            color = try #require(body as? [String: Int])
+            return [:]
+        case ("GET", "led/effects"):
+            return ["effects_number": 5, "unique_ids": (1...5).map { "EFFECT-\($0)" }]
+        case ("POST", "led/effects/current"):
+            effectID = try #require(body["effect_id"] as? Int)
+            return [:]
+        case ("POST", "device_name"):
+            name = try #require(body["name"] as? String)
+            return [:]
         case ("GET", "led/layout/full"):
             let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(layout)) as? [String: Any]
             return encoded
