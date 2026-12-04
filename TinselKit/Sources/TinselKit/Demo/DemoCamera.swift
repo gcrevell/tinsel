@@ -39,21 +39,25 @@ public struct DemoCamera: MappingCamera {
                 try await Task.sleep(for: .milliseconds(5))
             }
         }
-        var pixels = [UInt8](repeating: 8, count: Self.width * Self.height)
-        for host in hosts {
-            let frame = frames.frame(of: host)
+        return Self.photo(of: Dictionary(uniqueKeysWithValues: hosts.map { ($0, frames.frame(of: $0)) }), from: side)
+    }
+
+    /// What the camera sees from `side` while each light shows its frame in `frames`.
+    static func photo(of frames: [String: [UInt8]], from side: Side) -> LumaImage {
+        var pixels = [UInt8](repeating: 8, count: width * height)
+        for (host, frame) in frames {
             for (led, place) in DemoLights.places[host, default: []].enumerated() where led * 3 + 2 < frame.count {
                 let glow = frame[led * 3..<led * 3 + 3].max()!
-                let spot = Self.spot(of: place, from: side)
-                let (x, y) = (Int(spot.x * Double(Self.height)), Int(spot.y * Double(Self.height)))
-                for py in max(y - 1, 0)...min(y + 1, Self.height - 1) {
-                    for px in max(x - 1, 0)...min(x + 1, Self.width - 1) {
-                        pixels[py * Self.width + px] = max(pixels[py * Self.width + px], UInt8(8 + Int(glow) * 7 / 8))
+                let at = spot(of: place, from: side)
+                let (x, y) = (Int(at.x * Double(height)), Int(at.y * Double(height)))
+                for py in max(y - 1, 0)...min(y + 1, height - 1) {
+                    for px in max(x - 1, 0)...min(x + 1, width - 1) {
+                        pixels[py * width + px] = max(pixels[py * width + px], UInt8(8 + Int(glow) * 7 / 8))
                     }
                 }
             }
         }
-        return LumaImage(width: Self.width, height: Self.height, pixels: pixels)
+        return LumaImage(width: width, height: height, pixels: pixels)
     }
 
     /// Where `place` shows up in a photo from `side`, looking straight at the tree.

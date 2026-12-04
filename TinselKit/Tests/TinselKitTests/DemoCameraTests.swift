@@ -19,27 +19,31 @@ struct DemoCameraTests {
         #expect(worstError(layout, truth.map { $0 * SIMD3(1, 1, -1) }) > 0.5)
     }
 
-    @Test func seesTheLEDItsLightWasSent() async throws {
-        let frames = DemoFrames()
-        let camera = DemoCamera(frames: frames, hosts: ["demo-tree-left"])
+    @Test(arguments: [Side.front, .right])
+    nonisolated func findsEachLEDWhereItReallyIsInAPhoto(from side: Side) throws {
+        let (places, dark) = (DemoLights.places["demo-tree-left"]!, DemoCamera.photo(of: [:], from: side))
+        for led in stride(from: 0, to: places.count, by: 7) {
+            var frame = [UInt8](repeating: 0, count: places.count * 3)
+            frame[led * 3] = 255
+            let spot = try #require(Mapping.spot(lit: DemoCamera.photo(of: ["demo-tree-left": frame], from: side), dark: dark))
+            let place = DemoCamera.spot(of: places[led], from: side)
+            #expect(hypot(spot.x - place.x, spot.y - place.y) < 1.0 / 160)
+        }
+    }
+
+    @Test func seesWhatLiveShows() async throws {
+        let model = AppModel.demo()
+        let camera = try #require(model.demoCamera(for: .light("demo-tree-left")))
+        let preview = try LivePreview(sender: model.packets())
         func photo(lighting led: Int?) async throws -> LumaImage {
             var frame = [UInt8](repeating: 0, count: 400 * 3)
             if let led { frame[led * 3 + 1] = 255 }
-            let sending = Task {
-                while !Task.isCancelled {
-                    for packet in Realtime.packets(for: frame, token: Data(count: 8)) {
-                        frames.send(packet, to: "demo-tree-left", port: Realtime.port)
-                    }
-                    try? await Task.sleep(for: .milliseconds(2))
-                }
-            }
-            let photo = try await camera.photo(from: .right)
-            sending.cancel()
-            await sending.value
-            return photo
+            try await preview.show(fps: 30, model.lightGroup(.light("demo-tree-left")).liveFrames([frame]))
+            return try await camera.photo(from: .right)
         }
         let dark = try await photo(lighting: nil)
         let spot = try #require(Mapping.spot(lit: try await photo(lighting: 350), dark: dark))
+        try await preview.stop()
         let place = DemoCamera.spot(of: treeLeft[350], from: .right)
         #expect(abs(spot.x - place.x) < 1.0 / 160)
         #expect(abs(spot.y - place.y) < 1.0 / 160)
