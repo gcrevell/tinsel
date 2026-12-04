@@ -83,6 +83,12 @@ extension Light {
         try await setMode(.effect)
     }
 
+    /// The effect that's set, numbered as in `playEffect(_:)`, even while the light plays something else.
+    public func currentEffect() async throws -> Int {
+        let reply: CurrentEffect = try await call("GET", "led/effects/current")
+        return reply.presetID
+    }
+
     public func rename(to name: String) async throws {
         guard (1...maxLightNameLength).contains(name.count) else {
             throw LightError("A light's name needs 1 to \(maxLightNameLength) characters, not \(name.count)")
@@ -95,6 +101,14 @@ private struct Level: Codable {
     var mode: String
     var type: String?
     var value: Int
+}
+
+private struct CurrentEffect: Decodable {
+    var presetID: Int
+
+    enum CodingKeys: String, CodingKey {
+        case presetID = "preset_id"
+    }
 }
 
 private struct EffectsReply: Decodable {

@@ -45,6 +45,23 @@ struct LightControlTests {
         #expect(await fake.mode == "effect")
     }
 
+    @Test func readsWhichEffectIsPlayingOnlyInEffectMode() async throws {
+        let light = light
+        #expect(try await light.status().effectID == nil)
+        #expect(await !fake.calls.contains("GET led/effects/current"))
+        try await light.playEffect(2)
+        #expect(try await light.status().effectID == 2)
+    }
+
+    @Test func readsHowALightIsSetThatWontSayWhichEffectIsPlaying() async throws {
+        let light = light
+        try await light.playEffect(2)
+        await fake.answer("led/effects/current", status: 404)
+        let status = try await light.status()
+        #expect(status.mode.mode == .effect)
+        #expect(status.effectID == nil)
+    }
+
     @Test func renames() async throws {
         try await light.rename(to: "Porch")
         #expect(await fake.name == "Porch")

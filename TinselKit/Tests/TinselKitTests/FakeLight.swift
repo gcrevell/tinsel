@@ -107,6 +107,8 @@ actor FakeLight: LightTransport {
             return [:]
         case ("GET", "led/effects"):
             return ["effects_number": 5, "unique_ids": (1...5).map { "EFFECT-\($0)" }]
+        case ("GET", "led/effects/current"):
+            return ["preset_id": effectID, "unique_id": "EFFECT-\(effectID + 1)"]
         case ("POST", "led/effects/current"):
             effectID = try #require(body["effect_id"] as? Int)
             return [:]
