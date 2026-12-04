@@ -19,6 +19,13 @@ extension XCTestCase {
         add(attachment)
     }
 
+    /// Goes back to the lights list on an iPhone, or opens it over the light's page on an iPad in portrait.
+    @MainActor func showLightsList(_ app: XCUIApplication) {
+        if !app.navigationBars["Lights"].exists {
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
     @MainActor func waitUntil(_ element: XCUIElement, is value: String) -> Bool {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)
         return XCTWaiter().wait(for: [expectation], timeout: 5) == .completed

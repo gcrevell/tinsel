@@ -16,7 +16,7 @@ final class ControlTests: XCTestCase {
         power.switches.firstMatch.tap()
         XCTAssert(waitUntil(power, is: "0"))
         keepScreenshot("tree-controls-off")
-        app.navigationBars.buttons.firstMatch.tap()
+        showLightsList(app)
         XCTAssert(waitUntil(app.switches["Tree Left"], is: "0"))
         XCTAssert(waitUntil(app.switches["Window"], is: "1"))
     }
