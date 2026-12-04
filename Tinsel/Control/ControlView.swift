@@ -48,6 +48,7 @@ struct ControlView: View {
                 Text("Built into the lights.")
             }
             .panelRow()
+            MoviesSection(target: target)
         }
         .themedListBackground()
         .navigationTitle(model.name(of: target))
