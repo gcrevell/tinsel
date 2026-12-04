@@ -27,7 +27,7 @@ Then, for each build, from any branch:
 DEVELOPMENT_TEAM=<your team ID> TINSEL_BUNDLE_ID=<your bundle ID> scripts/testflight
 ```
 
-Leave out `TINSEL_BUNDLE_ID` to use `com.tinsel.Tinsel`. The script archives a Release build, numbers it from the current UTC time (`YYYYMMDD.HHMM`) so every upload is higher than the last, and uploads it. The app's version is `MARKETING_VERSION` in the project. Change it in Xcode (target › General › Version) when you want TestFlight to show a new version. Xcode creates the distribution certificate and provisioning profile the first time. After App Store Connect finishes processing, which usually takes a few minutes, the build appears under **TestFlight**. Add yourself to an internal testing group there, then install it with the TestFlight app on your iPhone.
+Leave out `TINSEL_BUNDLE_ID` to use `com.tinsel.Tinsel`. The script runs TinselKit's tests in a Release build and stops if any fail. It then archives a Release build, numbers it from the current UTC time (`YYYYMMDD.HHMM`) so every upload is higher than the last, and uploads it. The app's version is `MARKETING_VERSION` in the project. Change it in Xcode (target › General › Version) when you want TestFlight to show a new version. Xcode creates the distribution certificate and provisioning profile the first time. After App Store Connect finishes processing, which usually takes a few minutes, the build appears under **TestFlight**. Add yourself to an internal testing group there, then install it with the TestFlight app on your iPhone.
 
 The app declares that it uses no non-exempt encryption, since it only talks to lights over plain HTTP and UDP on the local network, so builds don't stop at the export compliance question.
 
@@ -37,6 +37,12 @@ The code that talks to the lights is in the `TinselKit` package, and its tests r
 
 ```sh
 swift test --package-path TinselKit
+```
+
+TestFlight ships a Release build, which the compiler optimizes, and some bugs only show up there. `scripts/testflight` runs the tests in Release before it uploads. To run them that way yourself:
+
+```sh
+swift test --package-path TinselKit -c release -Xswiftc -enable-testing
 ```
 
 Build the app for the simulator from the command line:
