@@ -20,6 +20,7 @@ struct StudioView: View {
                         List {
                             Section("Effect") { EffectGrid() }.panelRow()
                             Section("\(studio.effect.name) Settings") { EffectSettings() }.panelRow()
+                            MovieSettings(target: target).panelRow()
                         }
                         .themedListBackground()
                         .frame(width: isWide ? 380 : nil)
@@ -56,7 +57,7 @@ struct StudioStage: View {
             if let points = model.points(for: target) {
                 switch studio.renderer(for: points) {
                 case .success(let renderer):
-                    LiveStage(points: points) { (try? renderer.frame(at: $0)) ?? [] }
+                    LiveStage(points: points, loopSeconds: Double(studio.seconds)) { (try? renderer.frame(at: $0)) ?? [] }
                 case .failure(let error):
                     Label(error.message, systemImage: "exclamationmark.triangle.fill")
                         .font(.callout.monospaced())

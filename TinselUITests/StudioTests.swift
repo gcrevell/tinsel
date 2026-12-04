@@ -72,6 +72,20 @@ final class StudioTests: XCTestCase {
         keepScreenshot("studio-code")
     }
 
+    func testSizesTheMovieToTheLightsFreeSpace() {
+        let app = XCUIApplication.demo()
+        app.buttons["Studio"].firstMatch.tap()
+        app.buttons["Spiral"].tap()
+        let list = app.collectionViews.firstMatch
+        let budget = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '90 frames, 3% of the free space'")).firstMatch
+        for _ in 0..<5 where !budget.isHittable { list.swipeUp() }
+        XCTAssert(budget.isHittable)
+        XCTAssertEqual(app.textFields["Name"].value as? String, "Spiral")
+        app.steppers.matching(NSPredicate(format: "label BEGINSWITH 'Length'")).buttons["Increment"].tap()
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '105 frames, 4% of the free space'")).firstMatch.exists)
+        keepScreenshot("studio-movie")
+    }
+
     func testAsksForALightFirst() {
         let app = XCUIApplication.demo(noLights: true)
         app.buttons["Studio"].firstMatch.tap()
