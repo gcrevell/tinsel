@@ -53,6 +53,17 @@ struct LightControlTests {
         #expect(try await light.status().effectID == 2)
     }
 
+    @Test func readsWhichEffectIsSetOnOlderFirmware() async throws {
+        let light = light
+        try await light.playEffect(2)
+        await fake.set(currentEffectKey: "effect_id")
+        #expect(try await light.currentEffect() == 2)
+        await fake.set(currentEffectKey: "id")
+        await #expect(throws: LightError("fake answered led/effects/current without preset_id or effect_id")) {
+            try await light.currentEffect()
+        }
+    }
+
     @Test func readsHowALightIsSetThatWontSayWhichEffectIsPlaying() async throws {
         let light = light
         try await light.playEffect(2)

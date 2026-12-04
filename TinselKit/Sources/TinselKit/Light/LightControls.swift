@@ -86,7 +86,10 @@ extension Light {
     /// The effect that's set, numbered as in `playEffect(_:)`, even while the light plays something else.
     public func currentEffect() async throws -> Int {
         let reply: CurrentEffect = try await call("GET", "led/effects/current")
-        return reply.presetID
+        guard let id = reply.presetID ?? reply.effectID else {
+            throw LightError("\(host) answered led/effects/current without preset_id or effect_id")
+        }
+        return id
     }
 
     public func rename(to name: String) async throws {
@@ -103,11 +106,14 @@ private struct Level: Codable {
     var value: Int
 }
 
+/// Older firmware answers with `effect_id` rather than `preset_id`.
 private struct CurrentEffect: Decodable {
-    var presetID: Int
+    var presetID: Int?
+    var effectID: Int?
 
     enum CodingKeys: String, CodingKey {
         case presetID = "preset_id"
+        case effectID = "effect_id"
     }
 }
 

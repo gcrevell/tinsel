@@ -14,6 +14,7 @@ actor FakeLight: LightTransport {
     private(set) var brightness: Int?
     private(set) var color = ["red": 0, "green": 0, "blue": 0]
     private(set) var effectID = 0
+    private var currentEffectKey = "preset_id"
     var availableFrames = 100
     var maxMovies = 55
     private(set) var movies: [[String: Any]] = [
@@ -50,6 +51,10 @@ actor FakeLight: LightTransport {
 
     func set(mode: String) {
         self.mode = mode
+    }
+
+    func set(currentEffectKey: String) {
+        self.currentEffectKey = currentEffectKey
     }
 
     func set(availableFrames: Int, maxMovies: Int = 55) {
@@ -108,7 +113,7 @@ actor FakeLight: LightTransport {
         case ("GET", "led/effects"):
             return ["effects_number": 5, "unique_ids": (1...5).map { "EFFECT-\($0)" }]
         case ("GET", "led/effects/current"):
-            return ["preset_id": effectID, "unique_id": "EFFECT-\(effectID + 1)"]
+            return [currentEffectKey: effectID, "unique_id": "EFFECT-\(effectID + 1)"]
         case ("POST", "led/effects/current"):
             effectID = try #require(body["effect_id"] as? Int)
             return [:]
