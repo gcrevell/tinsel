@@ -69,6 +69,22 @@ final class GroupTests: XCTestCase {
         XCTAssert(editor.buttons["Porch"].isSelected, "Porch wasn't saved in the group.")
     }
 
+    func testDeletesAGroupFromItsEditor() throws {
+        let app = XCUIApplication.demo()
+        app.staticTexts["Christmas Tree"].tap()
+        app.buttons["Edit Group"].tap()
+        let delete = editor(app).buttons["Delete Group"]
+        XCTAssert(delete.waitForExistence(timeout: 5))
+        delete.tap()
+        XCTAssert(app.staticTexts["Delete Christmas Tree?"].waitForExistence(timeout: 5))
+        keepScreenshot("delete-group")
+        try XCTUnwrap(app.buttons.matching(identifier: "Delete Group").allElementsBoundByIndex.first { $0.frame != delete.frame },
+            "There's no Delete Group button in the confirmation.").tap()
+        XCTAssert(app.navigationBars["Lights"].waitForExistence(timeout: 5), "The deleted group's page is still open.")
+        XCTAssertFalse(row("Christmas Tree", in: app).exists)
+        XCTAssert(row("Tree Left", in: app).staticTexts["400 LEDs"].exists)
+    }
+
     func testCantMakeAGroupWithoutTwoLights() {
         let app = XCUIApplication.demo(noLights: true)
         XCTAssert(app.navigationBars["Lights"].waitForExistence(timeout: 5))
