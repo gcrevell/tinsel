@@ -9,7 +9,7 @@ struct TinselApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
                 .environment(model)
                 .task { await model.refresh() }
         }
