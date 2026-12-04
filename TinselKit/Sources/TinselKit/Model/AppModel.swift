@@ -21,6 +21,9 @@ public final class AppModel {
     public internal(set) var layouts: [String: Layout] = [:]
     /// The last thing that went wrong, for the app to show.
     public var problem: String?
+    /// The color or effect each light or group is changing to, until its lights have it.
+    public internal(set) var choosing: [Target: Choice] = [:]
+    @ObservationIgnored var sending: [Target: (number: Int, task: Task<Void, Never>)] = [:]
     @ObservationIgnored private var file: LibraryFile?
     @ObservationIgnored private let transport: any LightTransport
     @ObservationIgnored private var connections: [String: Light] = [:]
