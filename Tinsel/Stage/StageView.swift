@@ -1,0 +1,127 @@
+import SwiftUI
+import TinselKit
+
+struct StageCamera: Equatable {
+    var yaw = -0.62
+    var pitch = 0.3
+}
+
+/// Draws a light's space, x and z from -1 to 1 and y from 0 to 1, in perspective.
+struct Projection {
+    let size: CGSize
+    let camera: StageCamera
+    var radius = 1.75
+
+    func callAsFunction(_ x: Double, _ y: Double, _ z: Double) -> (point: CGPoint, depth: Double, scale: Double) {
+        let distance = 3.5 * radius
+        let side = min(size.width, size.height)
+        let half = side / 2 - min(12, side * 0.03)
+        let focal = half * sqrt(distance * distance - radius * radius) / radius
+        let (cy, sy, cp, sp) = (cos(camera.yaw), sin(camera.yaw), cos(camera.pitch), sin(camera.pitch))
+        let height = (y - 0.5) * 2
+        let x1 = x * cy + z * sy
+        let z1 = -x * sy + z * cy
+        let y2 = height * cp - z1 * sp
+        let depth = height * sp + z1 * cp
+        let scale = focal / (distance - depth)
+        return (CGPoint(x: size.width / 2 + x1 * scale, y: size.height / 2 - y2 * scale), depth, scale * distance / focal)
+    }
+}
+
+/// Every LED as a glowing dot. `colors` holds red, green and blue for each point in turn.
+struct PointCloud: View {
+    let points: [LEDPoint]
+    let colors: [UInt8]
+    var camera = StageCamera()
+    var showsGrid = true
+
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.stage))
+            let project = Projection(size: size, camera: camera)
+            let k = max(0.5, min(1.15, min(size.width, size.height) / 480))
+            if showsGrid {
+                var grid = Path()
+                for v in stride(from: -1.0, through: 1.0, by: 0.5) {
+                    grid.move(to: project(v, 0, -1).point)
+                    grid.addLine(to: project(v, 0, 1).point)
+                    grid.move(to: project(-1, 0, v).point)
+                    grid.addLine(to: project(1, 0, v).point)
+                }
+                context.stroke(grid, with: .color(.white.opacity(0.07)), lineWidth: 1)
+            }
+            let projected = points.indices.map { i in
+                let p = points[i]
+                let rgb = colors.count >= i * 3 + 3 ? (colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]) : (0, 0, 0)
+                return (place: project(p.x, p.y, p.z), rgb: rgb)
+            }.sorted { $0.place.depth < $1.place.depth }
+
+            var bulbs = Path()
+            for q in projected {
+                bulbs.addEllipse(in: circle(q.place.point, 1.6 * q.place.scale * k))
+            }
+            context.fill(bulbs, with: .color(.white.opacity(0.1)))
+
+            let lit = projected.filter { Int($0.rgb.0) + Int($0.rgb.1) + Int($0.rgb.2) >= 6 }
+            context.blendMode = .plusLighter
+            context.drawLayer { glow in
+                glow.addFilter(.blur(radius: 4.5 * k))
+                for q in lit {
+                    glow.fill(Path(ellipseIn: circle(q.place.point, 5.5 * q.place.scale * k)), with: .color(color(q.rgb).opacity(0.42)))
+                }
+            }
+            for q in lit {
+                context.fill(Path(ellipseIn: circle(q.place.point, 2.2 * q.place.scale * k)), with: .color(color(q.rgb, lift: 40)))
+            }
+        }
+    }
+
+    private func circle(_ center: CGPoint, _ radius: Double) -> CGRect {
+        CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
+    }
+
+    private func color(_ rgb: (UInt8, UInt8, UInt8), lift: Double = 0) -> Color {
+        Color(
+            red: min(255, Double(rgb.0) + lift) / 255, green: min(255, Double(rgb.1) + lift) / 255,
+            blue: min(255, Double(rgb.2) + lift) / 255)
+    }
+}
+
+/// A point cloud you turn by dragging, and reset with a double tap.
+struct InteractiveStage: View {
+    let points: [LEDPoint]
+    let colors: [UInt8]
+
+    @State private var camera = StageCamera()
+    @State private var lastDrag = CGSize.zero
+
+    var body: some View {
+        PointCloud(points: points, colors: colors, camera: camera)
+            .contentShape(.rect)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        camera.yaw += (value.translation.width - lastDrag.width) * 0.01
+                        camera.pitch = min(1.35, max(-1.35, camera.pitch + (value.translation.height - lastDrag.height) * 0.008))
+                        lastDrag = value.translation
+                    }
+                    .onEnded { _ in lastDrag = .zero })
+            .onTapGesture(count: 2) { camera = StageCamera() }
+            .accessibilityLabel("3D preview of every LED. Drag to turn it.")
+    }
+}
+
+/// An interactive stage that redraws 30 times a second. `colors` takes how far through its loop the pattern is,
+/// from 0 to 1.
+struct LiveStage: View {
+    let points: [LEDPoint]
+    var loopSeconds = 4.0
+    let colors: (Double) -> [UInt8]
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+            let seconds = context.date.timeIntervalSinceReferenceDate
+            InteractiveStage(points: points, colors: colors(seconds.truncatingRemainder(dividingBy: loopSeconds) / loopSeconds))
+        }
+    }
+}
