@@ -10,6 +10,24 @@ public struct LumaImage: Sendable {
         self.height = height
         self.pixels = pixels
     }
+
+    /// A camera's luma plane, with rows `bytesPerRow` apart, averaged over squares `shrink` pixels across so it's
+    /// quicker to search. Pixels left over at the right and bottom edges are dropped.
+    public init(plane: UnsafeRawBufferPointer, width: Int, height: Int, bytesPerRow: Int, shrink: Int) {
+        precondition(shrink > 0, "A photo can't shrink by \(shrink)")
+        let (columns, rows) = (width / shrink, height / shrink)
+        var pixels = [UInt8](repeating: 0, count: columns * rows)
+        for row in 0..<rows {
+            for column in 0..<columns {
+                var sum = 0
+                for y in row * shrink..<(row + 1) * shrink {
+                    for x in column * shrink..<(column + 1) * shrink { sum += Int(plane[y * bytesPerRow + x]) }
+                }
+                pixels[row * columns + column] = UInt8(sum / (shrink * shrink))
+            }
+        }
+        self.init(width: columns, height: rows, pixels: pixels)
+    }
 }
 
 extension Mapping {
