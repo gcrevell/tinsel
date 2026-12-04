@@ -33,4 +33,23 @@ final class SplitViewTests: XCTestCase {
         XCTAssert(waitUntil(app.switches["Power"], is: "1"))
         keepScreenshot("ipad-landscape")
     }
+
+    func testSaysToChooseALightOnceTheListIsClosed() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Only an iPad shows the list beside a light.")
+        let app = XCUIApplication.demo()
+        XCTAssert(app.navigationBars["Lights"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Choose a Light"].exists)
+        app.navigationBars["Lights"].buttons["Hide Sidebar"].tap()
+        XCTAssert(app.staticTexts["Choose a Light"].waitForExistence(timeout: 5))
+        keepScreenshot("ipad-list-closed")
+    }
+
+    func testSaysToChooseALightWhenOpenedInLandscape() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Only an iPad shows the list beside a light.")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication.demo()
+        XCTAssert(app.staticTexts["Choose a Light"].waitForExistence(timeout: 5))
+        XCTAssert(app.switches["Christmas Tree"].exists)
+    }
 }

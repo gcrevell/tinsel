@@ -48,4 +48,4 @@ xcrun xcresulttool export attachments --path ui.xcresult --output-path shots
 
 To try the app without lights, or to take screenshots, add `-demo` to the scheme's **Arguments Passed On Launch**: Tinsel then uses four lights that exist only in memory, two of them grouped as a tree, and doesn't touch your saved lights. Add `-unplug demo-porch` too, or any other demo light's host from `DemoLights.hosts`, to see how Tinsel shows a light it can't reach.
 
-Run it on the iPhone 18 Pro Max and iPad mini simulators, and check that each screen you changed looks right on both, in light and dark.
+Run it on the iPhone 18 Pro Max and iPad mini simulators, and check that each screen you changed looks right on both, in light and dark. The tests in `SplitViewTests` only run on an iPad, so swap `'iPhone 18 Pro Max'` for `'iPad mini'` in the commands above to run them.

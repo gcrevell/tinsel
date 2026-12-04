@@ -12,13 +12,11 @@ struct LightsList: View {
                 Section("Groups") {
                     ForEach(model.library.groups) { row(.group($0.id)) }
                 }
-                .panelRow()
             }
             if !model.library.lights.isEmpty {
                 Section("Lights") {
                     ForEach(model.library.lights) { row(.light($0.id)) }
                 }
-                .panelRow()
             }
         }
         .listStyle(.insetGrouped)
@@ -46,5 +44,6 @@ struct LightsList: View {
 
     private func row(_ target: Target) -> some View {
         NavigationLink(value: target) { TargetRow(target: target) }
+            .listRowBackground(selection == target ? Color.accentPrimary.opacity(0.15) : Color.surfacePanel)
     }
 }

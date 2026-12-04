@@ -16,14 +16,14 @@ struct RootView: View {
             if let selection {
                 ControlView(target: selection)
                     .id(selection)
-            } else if landscape {
+            } else if !landscape && columns == .all {
+                Color.surfacePage.ignoresSafeArea()
+            } else {
                 ContentUnavailableView(
                     "Choose a Light", systemImage: "lightbulb.2",
                     description: Text("Pick a light or group to see it in 3D and control it."))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.surfacePage)
-            } else {
-                Color.surfacePage.ignoresSafeArea()
             }
         }
         .navigationSplitViewStyle(.balanced)
