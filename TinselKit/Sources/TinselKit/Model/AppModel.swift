@@ -74,20 +74,21 @@ public final class AppModel {
     public func refresh(_ target: Target? = nil) async {
         let lights = target.map(members(of:)) ?? library.lights
         let connections = lights.map { ($0.id, connection(to: $0)) }
-        await withTaskGroup(of: (String, Reach).self) { group in
+        await withDiscardingTaskGroup { group in
             for (id, light) in connections {
                 group.addTask {
-                    do { return (id, .online(try await light.status())) } catch {
-                        return (id, .offline(error.localizedDescription))
-                    }
+                    let reach: Reach
+                    do { reach = .online(try await light.status()) } catch { reach = .offline(error.localizedDescription) }
+                    await self.record(reach, for: id)
                 }
             }
-            for await (id, reach) in group {
-                self.reach[id] = reach
-                if case .online(let status) = reach, ![.off, .realtime, .demo].contains(status.mode.mode) {
-                    lastOnModes[id] = status.mode.mode
-                }
-            }
+        }
+    }
+
+    private func record(_ reach: Reach, for id: String) {
+        self.reach[id] = reach
+        if case .online(let status) = reach, ![.off, .realtime, .demo].contains(status.mode.mode) {
+            lastOnModes[id] = status.mode.mode
         }
     }
 
