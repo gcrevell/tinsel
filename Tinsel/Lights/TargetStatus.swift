@@ -71,6 +71,14 @@ extension RGB {
     var color: Color {
         Color(red: Double(red) / 255, green: Double(green) / 255, blue: Double(blue) / 255)
     }
+
+    /// In sRGB from 0 to 255, clamping a color from a wider space like the picker's Display P3.
+    init(_ color: Color) {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0
+        UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: nil)
+        let byte = { (value: CGFloat) in Int((min(max(value, 0), 1) * 255).rounded()) }
+        self.init(red: byte(red), green: byte(green), blue: byte(blue))
+    }
 }
 
 extension LightStatus {
