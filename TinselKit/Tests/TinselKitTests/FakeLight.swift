@@ -44,6 +44,10 @@ actor FakeLight: LightTransport {
         self.ledProfile = ledProfile
     }
 
+    func set(mode: String) {
+        self.mode = mode
+    }
+
     func set(availableFrames: Int, maxMovies: Int = 55) {
         self.availableFrames = availableFrames
         self.maxMovies = maxMovies
