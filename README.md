@@ -17,7 +17,13 @@ An iPhone and iPad app that controls Twinkly lights over the local network, with
 
 ## Build and test a change
 
-Build for the simulator from the command line:
+The code that talks to the lights is in the `TinselKit` package, and its tests run on the Mac against a fake light:
+
+```sh
+swift test --package-path TinselKit
+```
+
+Build the app for the simulator from the command line:
 
 ```sh
 xcodebuild -project Tinsel.xcodeproj -scheme Tinsel \
