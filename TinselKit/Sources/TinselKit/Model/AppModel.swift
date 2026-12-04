@@ -127,6 +127,8 @@ public final class AppModel {
         reach[id] = nil
         layouts[id] = nil
         effectCounts[id] = nil
+        lastOnModes[id] = nil
+        forgetChoice(for: .light(id))
     }
 
     public func save(_ group: SavedGroup) throws {
@@ -137,8 +139,19 @@ public final class AppModel {
         change { $0.removeGroup(id) }
     }
 
+    private func forgetChoice(for target: Target) {
+        sending[target]?.task.cancel()
+        sending[target] = nil
+        choosing[target] = nil
+    }
+
+    /// Saving a group or removing a light can delete a group too, so this forgets any group that's gone.
     private func change(_ edit: (inout Library) throws -> Void) rethrows {
+        let groupIDs = library.groups.map(\.id)
         try edit(&library)
+        for id in groupIDs where library.group(id) == nil {
+            forgetChoice(for: .group(id))
+        }
         guard let file else { return }
         do {
             try file.save(library)
