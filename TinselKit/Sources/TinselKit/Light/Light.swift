@@ -46,7 +46,7 @@ public actor Light {
         try await call(method, path, body: JSONEncoder().encode(json))
     }
 
-    private func currentToken() async throws -> String {
+    func currentToken() async throws -> String {
         if let token { return token }
         if let signingIn { return try await signingIn.value }
         let task = Task { try await requestToken() }
