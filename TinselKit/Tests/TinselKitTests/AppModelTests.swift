@@ -21,12 +21,10 @@ struct AppModelTests {
     }
 
     @Test func saysWhenNoLightAnswers() async throws {
-        let model = AppModel(file: nil, transport: FakeLights(lights: [:]))
-        await #expect(throws: LightError(
-            "No light answered at 10.0.0.9. Check that it's switched on and on the same Wi-Fi as this device. (No fake light at 10.0.0.9)"
-        )) {
-            try await model.addLight(host: " 10.0.0.9 ")
-        }
+        let model = AppModel(file: nil, transport: Unreachable())
+        let error = await #expect(throws: LightError.self) { try await model.addLight(host: " 10.0.0.9 ") }
+        #expect(error?.message.hasPrefix(
+            "No light answered at 10.0.0.9. Check that it's switched on and on the same Wi-Fi as this device. (") == true)
         await #expect(throws: LightError("Type the light's IP address, like 10.0.0.21.")) {
             try await model.addLight(host: " ")
         }
@@ -87,5 +85,11 @@ struct FakeLights: LightTransport {
     func send(_ request: LightRequest, to host: String) async throws -> LightResponse {
         guard let light = lights[host] else { throw LightError("No fake light at \(host)") }
         return try await light.send(request, to: host)
+    }
+}
+
+struct Unreachable: LightTransport {
+    func send(_ request: LightRequest, to host: String) async throws -> LightResponse {
+        throw URLError(.timedOut)
     }
 }

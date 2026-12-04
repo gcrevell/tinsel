@@ -104,7 +104,7 @@ public final class AppModel {
         let gestalt: Gestalt
         do {
             gestalt = try await Light(host: host, transport: transport).gestalt()
-        } catch {
+        } catch let error as URLError {
             throw LightError(
                 "No light answered at \(host). Check that it's switched on and on the same Wi-Fi as this device. (\(error.localizedDescription))")
         }
