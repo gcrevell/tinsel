@@ -49,6 +49,26 @@ final class GroupTests: XCTestCase {
         XCTAssertFalse(row("Christmas Tree", in: app).exists)
     }
 
+    func testEditsAGroup() {
+        let app = XCUIApplication.demo()
+        app.staticTexts["Christmas Tree"].tap()
+        app.buttons["Edit Group"].tap()
+        let editor = editor(app)
+        XCTAssert(editor.waitForExistence(timeout: 5))
+        XCTAssertEqual(editor.textFields["Group Name"].value as? String, "Christmas Tree")
+        XCTAssert(editor.buttons["Tree Left"].isSelected)
+        XCTAssertEqual(editor.buttons["Tree Left"].value as? String, "400 LEDs")
+        editor.buttons["Porch"].tap()
+        XCTAssert(editor.staticTexts["3 lights · 1,000 LEDs."].exists)
+        keepScreenshot("edit-group")
+        app.buttons["Save"].tap()
+        XCTAssert(editor.waitForNonExistence(timeout: 5))
+
+        app.buttons["Edit Group"].tap()
+        XCTAssert(editor.buttons["Porch"].waitForExistence(timeout: 5))
+        XCTAssert(editor.buttons["Porch"].isSelected, "Porch wasn't saved in the group.")
+    }
+
     func testCantMakeAGroupWithoutTwoLights() {
         let app = XCUIApplication.demo(noLights: true)
         XCTAssert(app.navigationBars["Lights"].waitForExistence(timeout: 5))

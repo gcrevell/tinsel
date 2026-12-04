@@ -1,13 +1,20 @@
 import SwiftUI
 import TinselKit
 
-/// Names a new group and picks its lights.
+/// Names a group and picks its lights, for a new group or one that's saved.
 struct GroupEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var lightIDs: [String] = []
+    let group: SavedGroup?
+    @State private var name: String
+    @State private var lightIDs: [String]
     @State private var problem: String?
+
+    init(group: SavedGroup?) {
+        self.group = group
+        _name = State(initialValue: group?.name ?? "")
+        _lightIDs = State(initialValue: group?.lightIDs ?? [])
+    }
 
     var body: some View {
         NavigationStack {
@@ -35,7 +42,7 @@ struct GroupEditor: View {
                 }
             }
             .themedListBackground()
-            .navigationTitle("New Group")
+            .navigationTitle(group == nil ? "New Group" : "Edit Group")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -80,8 +87,12 @@ struct GroupEditor: View {
 
     private func detail(_ light: SavedLight) -> String {
         let leds = "\(light.ledCount.formatted()) LEDs"
-        guard let other = model.library.group(containing: light.id) else { return leds }
+        guard let other = otherGroup(of: light.id) else { return leds }
         return "\(leds) · In \(other.name)"
+    }
+
+    private func otherGroup(of lightID: String) -> SavedGroup? {
+        model.library.group(containing: lightID).flatMap { $0.id == group?.id ? nil : $0 }
     }
 
     /// What the group will be, and what saving it takes from other groups, since a light is in at most one.
@@ -90,7 +101,7 @@ struct GroupEditor: View {
         guard chosen.count >= 2 else { return "Choose at least two lights to play together." }
         let leds = chosen.reduce(0) { $0 + $1.ledCount }
         var lines = ["\(chosen.count) lights · \(leds.formatted()) LEDs."]
-        for other in model.library.groups {
+        for other in model.library.groups where other.id != group?.id {
             let moving = chosen.filter { other.lightIDs.contains($0.id) }
             guard !moving.isEmpty else { continue }
             lines.append(moving.count == other.lightIDs.count
@@ -101,8 +112,11 @@ struct GroupEditor: View {
     }
 
     private func save() {
+        var saved = group ?? SavedGroup(name: name, lightIDs: [])
+        saved.name = name
+        saved.setLights(lightIDs)
         do {
-            try model.save(SavedGroup(name: name, lightIDs: lightIDs))
+            try model.save(saved)
             dismiss()
         } catch {
             problem = error.localizedDescription
