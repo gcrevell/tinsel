@@ -16,11 +16,17 @@ public actor DemoLights: LightTransport {
         var availableFrames = 3000
     }
 
+    /// Where each demo light's LEDs really are, which its layout starts out as.
+    static let places = [
+        "demo-tree-left": spiral(count: 400, turn: 0), "demo-tree-right": spiral(count: 400, turn: .pi),
+        "demo-window": window(count: 250), "demo-porch": eave(count: 200),
+    ]
+
     private var lights: [String: State] = [
-        "demo-tree-left": State(name: "Tree Left", layout: DemoLights.spiral(count: 400, turn: 0), mode: "movie"),
-        "demo-tree-right": State(name: "Tree Right", layout: DemoLights.spiral(count: 400, turn: .pi), mode: "movie"),
-        "demo-window": State(name: "Window", layout: DemoLights.window(count: 250), mode: "color", layoutSource: "2d"),
-        "demo-porch": State(name: "Porch", layout: DemoLights.eave(count: 200), mode: "effect", layoutSource: "linear"),
+        "demo-tree-left": State(name: "Tree Left", layout: places["demo-tree-left"]!, mode: "movie"),
+        "demo-tree-right": State(name: "Tree Right", layout: places["demo-tree-right"]!, mode: "movie"),
+        "demo-window": State(name: "Window", layout: places["demo-window"]!, mode: "color", layoutSource: "2d"),
+        "demo-porch": State(name: "Porch", layout: places["demo-porch"]!, mode: "effect", layoutSource: "linear"),
     ]
 
     public static let hosts = ["demo-tree-left", "demo-tree-right", "demo-window", "demo-porch"]
@@ -50,7 +56,7 @@ public actor DemoLights: LightTransport {
         var reply: [String: Any] = [:]
         switch (request.method, request.path) {
         case ("POST", "login"):
-            reply = ["authentication_token": "demo", "challenge-response": "demo"]
+            reply = ["authentication_token": Data(count: 8).base64EncodedString(), "challenge-response": "demo"]
         case ("POST", "verify"):
             break
         case ("GET", "gestalt"):
@@ -144,7 +150,9 @@ extension AppModel {
         precondition(
             unplugged.isSubset(of: DemoLights.hosts),
             "Only demo lights can be unplugged: \(DemoLights.hosts.joined(separator: ", ")).")
-        let model = AppModel(file: nil, transport: DemoLights(unplugged: unplugged), packets: { DroppedPackets() })
+        let frames = DemoFrames()
+        let model = AppModel(file: nil, transport: DemoLights(unplugged: unplugged), packets: { frames })
+        model.demoFrames = frames
         let lights = zip(DemoLights.hosts, [("Tree Left", 400), ("Tree Right", 400), ("Window", 250), ("Porch", 200)])
         for (host, (name, ledCount)) in lights {
             model.library.add(SavedLight(id: host, host: host, name: name, ledCount: ledCount))
