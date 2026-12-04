@@ -8,6 +8,8 @@ const { EFFECTS, defaults, shader } = await import(pathToFileURL(process.argv[2]
 // Each effect renders with its defaults at full brightness, then with each of these.
 const cases = {
   rainbow: [{ options: { axis: 'around', spread: 2.5, cycles: -3, saturation: 0.65 }, brightness: 0.7 }],
+  sweep: [{ options: { axis: 'across', color: '#12ab9c', background: '#fe0001', width: 0.6, bands: 3, cycles: 4 }, brightness: 0.7 }],
+  spiral: [{ options: { color: '#ffd166', background: '#3a0ca3', arms: 5, twist: -3.5, width: 0.2, cycles: -2 }, brightness: 0.7 }],
 }
 const times = [0, 0.13, 0.5, 0.87]
 

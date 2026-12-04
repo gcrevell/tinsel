@@ -12,7 +12,7 @@ public struct Effect: Sendable, Identifiable {
 }
 
 public enum Effects {
-    public static let all: [Effect] = [.rainbow]
+    public static let all: [Effect] = [.rainbow, .sweep, .spiral]
 
     public static func named(_ id: String) -> Effect? {
         all.first { $0.id == id }
@@ -29,6 +29,8 @@ struct EffectInputs {
     func text(_ key: String) -> String {
         if case .text(let text) = values[key] { text } else { "" }
     }
+
+    func color(_ key: String) -> Shade { hexToRgb(text(key)) }
 
     func axis(_ key: String) -> @Sendable (LEDPoint) -> Double { axes[text(key)] ?? { _ in .nan } }
 }

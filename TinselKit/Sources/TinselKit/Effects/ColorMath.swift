@@ -18,6 +18,21 @@ public func hsv(_ h: Double, _ s: Double = 1, _ v: Double = 1) -> (Double, Doubl
     return (r * 255, g * 255, b * 255)
 }
 
+func hexToRgb(_ hex: String) -> Shade {
+    let n = hex.dropFirst().prefix { $0.isASCII && $0.isHexDigit }.reduce(UInt32(0)) { $0 &* 16 &+ UInt32($1.hexDigitValue ?? 0) }
+    return (Double(n >> 16 & 255), Double(n >> 8 & 255), Double(n & 255))
+}
+
+func mix(_ a: Shade, _ b: Shade, _ k: Double) -> Shade {
+    (a.0 + (b.0 - a.0) * k, a.1 + (b.1 - a.1) * k, a.2 + (b.2 - a.2) * k)
+}
+
+func band(_ v: Double, _ width: Double, softness: Double = 0.35) -> Double {
+    let d = abs(frac(v + 0.5) - 0.5) * 2
+    let edge = width * softness
+    return clamp01((width - d) / max(edge, 1e-3) + 0.5)
+}
+
 let axes: [String: @Sendable (LEDPoint) -> Double] = [
     "up": { $0.y },
     "down": { 1 - $0.y },
