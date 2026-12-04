@@ -17,12 +17,15 @@ public enum Reach: Equatable, Sendable {
 @MainActor
 public final class AppModel {
     public internal(set) var library: Library
-    public private(set) var reach: [String: Reach] = [:]
+    public internal(set) var reach: [String: Reach] = [:]
+    public internal(set) var layouts: [String: Layout] = [:]
     /// The last thing that went wrong, for the app to show.
     public var problem: String?
     @ObservationIgnored private var file: LibraryFile?
     @ObservationIgnored private let transport: any LightTransport
     @ObservationIgnored private var connections: [String: Light] = [:]
+    /// What each light was playing the last time it was on, to go back to when it's turned on.
+    @ObservationIgnored var lastOnModes: [String: LightMode] = [:]
 
     public init(file: LibraryFile?, transport: any LightTransport = HTTPLightTransport()) {
         self.transport = transport
@@ -74,7 +77,12 @@ public final class AppModel {
                     }
                 }
             }
-            for await (id, reach) in group { self.reach[id] = reach }
+            for await (id, reach) in group {
+                self.reach[id] = reach
+                if case .online(let status) = reach, ![.off, .realtime, .demo].contains(status.mode.mode) {
+                    lastOnModes[id] = status.mode.mode
+                }
+            }
         }
     }
 
@@ -102,6 +110,7 @@ public final class AppModel {
         change { $0.removeLight(id) }
         connections[id] = nil
         reach[id] = nil
+        layouts[id] = nil
     }
 
     public func save(_ group: SavedGroup) throws {

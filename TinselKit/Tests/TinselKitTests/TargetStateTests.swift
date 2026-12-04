@@ -1,0 +1,58 @@
+import Foundation
+import Testing
+@testable import TinselKit
+
+@MainActor
+struct TargetStateTests {
+    let model = AppModel.demo()
+    var tree: Target { .group(model.library.groups[0].id) }
+
+    @Test func isUnknownUntilTinselAsks() {
+        #expect(model.state(of: tree) == .unknown)
+    }
+
+    @Test func isOnWhenAnyLightInTheGroupIs() async {
+        await model.refresh()
+        await model.setPower(.light("demo-tree-left"), on: false)
+        guard case .on(let status) = model.state(of: tree) else {
+            Issue.record("The tree is \(model.state(of: tree))")
+            return
+        }
+        #expect(status.mode.movieName == "Glow")
+        await model.setPower(tree, on: false)
+        #expect(model.state(of: tree) == .off)
+    }
+
+    @Test func turnsBackOnToWhatItWasPlaying() async {
+        await model.refresh()
+        await model.setPower(.light("demo-window"), on: false)
+        await model.setPower(.light("demo-window"), on: true)
+        guard case .on(let status) = model.state(of: .light("demo-window")) else {
+            Issue.record("The window is \(model.state(of: .light("demo-window")))")
+            return
+        }
+        #expect(status.mode.mode == .color)
+    }
+
+    @Test func namesEachLightThatsOffline() async throws {
+        let model = AppModel(file: nil, transport: FakeLights(lights: ["a": FakeLight(), "b": FakeLight()]))
+        try await model.addLight(host: "a")
+        try await model.addLight(host: "b")
+        try model.save(SavedGroup(name: "Pair", lightIDs: ["a", "b"]))
+        model.reach["a"] = .offline("a didn't answer")
+        model.reach["b"] = .offline("b didn't answer")
+        #expect(model.state(of: .light("a")) == .offline("a didn't answer"))
+        #expect(model.state(of: .group(model.library.groups[0].id)) == .offline("Tree: a didn't answer\nTree: b didn't answer"))
+    }
+
+    @Test func numbersAGroupsLEDsAcrossItsLights() async {
+        #expect(model.points(for: tree) == nil)
+        await model.loadLayouts(tree)
+        let points = model.points(for: tree)
+        #expect(points?.count == 800)
+        #expect(points?.last?.index == 799)
+        #expect(model.points(for: .light("demo-window")) == nil)
+        await model.loadLayouts()
+        #expect(model.points(for: .light("demo-window"))?.count == 250)
+    }
+}
