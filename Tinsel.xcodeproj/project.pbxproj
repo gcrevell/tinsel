@@ -290,11 +290,12 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.tinsel.Tinsel;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TINSEL_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				TINSEL_BUNDLE_ID = com.tinsel.Tinsel;
 			};
 			name = Debug;
 		};
@@ -322,11 +323,12 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.tinsel.Tinsel;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TINSEL_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				TINSEL_BUNDLE_ID = com.tinsel.Tinsel;
 			};
 			name = Release;
 		};

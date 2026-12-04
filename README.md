@@ -19,15 +19,15 @@ An iPhone and iPad app that controls Twinkly lights over the local network, with
 
 Needs a paid Apple Developer Program membership, with your Apple ID signed in to Xcode (Settings › Accounts).
 
-Once, in [App Store Connect](https://appstoreconnect.apple.com/apps), create the app: **+ › New App**, platform iOS, name **Tinsel**, bundle ID `com.tinsel.Tinsel`, and any SKU (e.g. `tinsel`). If the bundle ID isn't in the list, register it under [Identifiers](https://developer.apple.com/account/resources/identifiers/list) first. App Store names are unique, so if Tinsel is taken, use another name there, like Tinsel Lights. The home screen still shows Tinsel.
+Once, in [App Store Connect](https://appstoreconnect.apple.com/apps), create the app: **+ › New App**, platform iOS, name **Tinsel**, a bundle ID, and any SKU (e.g. `tinsel`). The project's bundle ID is `com.tinsel.Tinsel`. To use your own, like `com.example.Tinsel`, pass it to the script as `TINSEL_BUNDLE_ID`. If the bundle ID isn't in the list, register it under [Identifiers](https://developer.apple.com/account/resources/identifiers/list) first. App Store names are unique, so if Tinsel is taken, use another name there, like Tinsel Lights. The home screen still shows Tinsel.
 
 Then, for each build, from any branch:
 
 ```sh
-DEVELOPMENT_TEAM=<your team ID> scripts/testflight
+DEVELOPMENT_TEAM=<your team ID> TINSEL_BUNDLE_ID=<your bundle ID> scripts/testflight
 ```
 
-The script archives a Release build, numbers it from the current UTC time (`YYYYMMDD.HHMM`) so every upload is higher than the last, and uploads it. The app's version is `MARKETING_VERSION` in the project. Change it in Xcode (target › General › Version) when you want TestFlight to show a new version. Xcode creates the distribution certificate and provisioning profile the first time. After App Store Connect finishes processing, which usually takes a few minutes, the build appears under **TestFlight**. Add yourself to an internal testing group there, then install it with the TestFlight app on your iPhone.
+Leave out `TINSEL_BUNDLE_ID` to use `com.tinsel.Tinsel`. The script archives a Release build, numbers it from the current UTC time (`YYYYMMDD.HHMM`) so every upload is higher than the last, and uploads it. The app's version is `MARKETING_VERSION` in the project. Change it in Xcode (target › General › Version) when you want TestFlight to show a new version. Xcode creates the distribution certificate and provisioning profile the first time. After App Store Connect finishes processing, which usually takes a few minutes, the build appears under **TestFlight**. Add yourself to an internal testing group there, then install it with the TestFlight app on your iPhone.
 
 The app declares that it uses no non-exempt encryption, since it only talks to lights over plain HTTP and UDP on the local network, so builds don't stop at the export compliance question.
 
