@@ -7,6 +7,7 @@ struct ColourPresets: View {
     let target: Target
     @State private var choosing: RGB?
     @State private var sending: Task<Void, Never>?
+    @State private var taps = 0
 
     static let presets: [(name: String, rgb: RGB)] = [
         ("Warm white", .warmWhite),
@@ -28,11 +29,12 @@ struct ColourPresets: View {
                         .fill(rgb.color)
                         .frame(width: 30, height: 30)
                         .overlay(Circle().strokeBorder(.black.opacity(0.12)))
-                        .padding(3)
+                        .padding(4.5)
                         .overlay {
                             if shown == rgb { Circle().strokeBorder(Color.accentPrimary, lineWidth: 2.5) }
                         }
                         .frame(maxWidth: .infinity)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(name)
@@ -44,14 +46,16 @@ struct ColourPresets: View {
         .opacity(state.canTurnOnOrOff ? 1 : 0.4)
     }
 
-    /// Sends each colour once the one before has been shown, so the lights end up on the last one tapped.
+    /// Sends a colour once the one before has been shown, skipping any tapped since, so the lights end up on the last one.
     private func choose(_ rgb: RGB) {
         choosing = rgb
-        let previous = sending
+        taps += 1
+        let previous = sending, tap = taps
         sending = Task {
             await previous?.value
+            guard taps == tap else { return }
             await model.setColor(target, to: rgb)
-            if choosing == rgb { choosing = nil }
+            if taps == tap { choosing = nil }
         }
     }
 }
