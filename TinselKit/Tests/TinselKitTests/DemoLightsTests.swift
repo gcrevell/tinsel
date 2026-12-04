@@ -36,9 +36,10 @@ struct DemoLightsTests {
     }
 
     @Test func answersLikeTheNetworkForAHostThatIsntADemoLight() async throws {
-        await #expect(throws: URLError(.cannotFindHost)) {
+        let error = await #expect(throws: URLError.self) {
             try await Light(host: "10.0.0.9", transport: demo).gestalt()
         }
+        #expect(error?.code == .cannotFindHost)
     }
 
     @Test func groupsTheTreeInTheDemoModel() async throws {

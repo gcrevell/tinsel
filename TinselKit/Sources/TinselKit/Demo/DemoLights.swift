@@ -33,7 +33,9 @@ public actor DemoLights: LightTransport {
     }
 
     public func send(_ request: LightRequest, to host: String) async throws -> LightResponse {
-        guard var light = lights[host] else { throw URLError(.cannotFindHost) }
+        guard var light = lights[host] else {
+            throw URLError(.cannotFindHost, userInfo: [NSLocalizedDescriptionKey: "A server with the specified hostname could not be found."])
+        }
         let body = request.body ?? Data()
         let fields = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
         var reply: [String: Any] = [:]
