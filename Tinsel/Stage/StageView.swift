@@ -34,12 +34,15 @@ struct PointCloud: View {
     let colors: [UInt8]
     var camera = StageCamera()
     var showsGrid = true
+    /// How far from the middle the view reaches, so a smaller radius draws the LEDs bigger.
+    var radius = 1.75
+    var dotScale: Double?
 
     var body: some View {
         Canvas { context, size in
             context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.stage))
-            let project = Projection(size: size, camera: camera)
-            let k = max(0.5, min(1.15, min(size.width, size.height) / 480))
+            let project = Projection(size: size, camera: camera, radius: radius)
+            let k = dotScale ?? max(0.5, min(1.15, min(size.width, size.height) / 480))
             if showsGrid {
                 var grid = Path()
                 for v in stride(from: -1.0, through: 1.0, by: 0.5) {
