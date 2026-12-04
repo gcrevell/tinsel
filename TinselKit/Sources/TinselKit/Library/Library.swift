@@ -41,8 +41,17 @@ public struct SavedGroup: Codable, Hashable, Sendable, Identifiable {
 public struct Library: Codable, Sendable, Equatable {
     public private(set) var lights: [SavedLight] = []
     public private(set) var groups: [SavedGroup] = []
+    /// Each light's layout from before it was last mapped, by light ID, to restore if the new one looks wrong.
+    public internal(set) var oldLayouts: [String: Layout] = [:]
 
     public init() {}
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        lights = try container.decode([SavedLight].self, forKey: .lights)
+        groups = try container.decode([SavedGroup].self, forKey: .groups)
+        oldLayouts = try container.decodeIfPresent([String: Layout].self, forKey: .oldLayouts) ?? [:]
+    }
 
     public func light(_ id: String) -> SavedLight? {
         lights.first { $0.id == id }
@@ -76,6 +85,7 @@ public struct Library: Codable, Sendable, Equatable {
             groups[index].lightIDs.removeAll { $0 == id }
         }
         groups.removeAll { $0.lightIDs.isEmpty }
+        oldLayouts[id] = nil
     }
 
     /// Adds a group or updates the one with its ID, taking its lights out of any other group.
