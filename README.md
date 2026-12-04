@@ -30,4 +30,8 @@ xcodebuild -project Tinsel.xcodeproj -scheme Tinsel \
   -destination 'generic/platform=iOS Simulator' build
 ```
 
-The build should finish with no warnings. Then run it on the iPhone 18 Pro Max and iPad mini simulators, and check that each screen you changed looks right on both, in light and dark.
+The build should finish with no warnings.
+
+To try the app without lights, or to take screenshots, add `-demo` to the scheme's **Arguments Passed On Launch**: Tinsel then uses four lights that exist only in memory, two of them grouped as a tree, and doesn't touch your saved lights.
+
+Run it on the iPhone 18 Pro Max and iPad mini simulators, and check that each screen you changed looks right on both, in light and dark.
