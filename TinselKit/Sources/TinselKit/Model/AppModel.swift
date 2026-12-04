@@ -21,9 +21,11 @@ public final class AppModel {
     public internal(set) var layouts: [String: Layout] = [:]
     /// How many built-in effects each light has, once it has said.
     public internal(set) var effectCounts: [String: Int] = [:]
+    /// Which movies each light has, and how much room it has left, once it has said.
+    public internal(set) var movieStorage: [String: MovieStorage] = [:]
     /// The last thing that went wrong, for the app to show.
     public var problem: String?
-    /// The color or effect each light or group is changing to, until its lights have it.
+    /// The color, effect or movie each light or group is changing to, until its lights have it.
     public internal(set) var choosing: [Target: Choice] = [:]
     @ObservationIgnored var sending: [Target: (number: Int, task: Task<Void, Never>)] = [:]
     @ObservationIgnored private var file: LibraryFile?
@@ -125,6 +127,7 @@ public final class AppModel {
         change { $0.removeLight(id) }
         connections[id] = nil
         reach[id] = nil
+        movieStorage[id] = nil
         layouts[id] = nil
         effectCounts[id] = nil
     }
