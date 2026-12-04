@@ -38,8 +38,11 @@ final class MapTests: XCTestCase {
         XCTAssert(porch.waitForExistence(timeout: 5))
         porch.tap()
         app.buttons["2 sides"].tap()
-        app.buttons["Start Side 1"].tap()
+        app.buttons["Open Camera"].tap()
         XCTAssert(app.staticTexts["Side 1 of 2"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Stand back so the whole tree is in the picture."].exists)
+        keepScreenshot("map-capture-ready")
+        app.buttons["Start Side 1"].tap()
         let halfway = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "([5-9][0-9]|1[0-9]{2}) of 200 LEDs found"))
         XCTAssert(halfway.firstMatch.waitForExistence(timeout: 30))
         let status = NSPredicate(format: "label MATCHES %@", "Lighting LED [0-9]+ on Porch · about [0-9]+ sec left on this side")
@@ -62,8 +65,10 @@ final class MapTests: XCTestCase {
         let tree = row(app, "Christmas Tree", saying: "Mapped in 3D")
         XCTAssert(tree.waitForExistence(timeout: 5))
         tree.tap()
+        app.buttons["Open Camera"].tap()
+        XCTAssert(app.buttons["Start Side 1"].waitForExistence(timeout: 5))
         app.buttons["Start Side 1"].tap()
-        XCTAssert(app.staticTexts["Side 1 of 4"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Side 1 of 4"].exists)
         let found = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[2-9][0-9]{2} of 800 LEDs found"))
         XCTAssert(found.firstMatch.waitForExistence(timeout: 60))
         keepScreenshot("map-capture-tree")
@@ -71,7 +76,7 @@ final class MapTests: XCTestCase {
         XCTAssertNotNil(cancel)
         cancel?.tap()
         XCTAssert(app.navigationBars["Map"].waitForExistence(timeout: 5))
-        XCTAssert(app.buttons["Start Side 1"].waitForNonExistence(timeout: 5))
+        XCTAssert(app.buttons["Open Camera"].waitForNonExistence(timeout: 5))
     }
 
     func testSaysWhichLightsAreOffline() {
