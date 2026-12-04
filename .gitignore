@@ -24,3 +24,5 @@ Secrets.xcconfig
 *.p12
 *.mobileprovision
 *.provisionprofile
+*.xcresult
+/shots/

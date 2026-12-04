@@ -32,6 +32,15 @@ xcodebuild -project Tinsel.xcodeproj -scheme Tinsel \
 
 The build should finish with no warnings.
 
+The UI tests in `TinselUITests` tap through the app on the demo lights, so they never change a real light. Each one keeps a screenshot in the result bundle:
+
+```sh
+xcodebuild test -project Tinsel.xcodeproj -scheme Tinsel \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro Max' \
+  -only-testing:TinselUITests -resultBundlePath ui.xcresult
+xcrun xcresulttool export attachments --path ui.xcresult --output-path shots
+```
+
 To try the app without lights, or to take screenshots, add `-demo` to the scheme's **Arguments Passed On Launch**: Tinsel then uses four lights that exist only in memory, two of them grouped as a tree, and doesn't touch your saved lights.
 
 Run it on the iPhone 18 Pro Max and iPad mini simulators, and check that each screen you changed looks right on both, in light and dark.
