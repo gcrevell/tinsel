@@ -12,7 +12,7 @@ public struct Effect: Sendable, Identifiable {
 }
 
 public enum Effects {
-    public static let all: [Effect] = [.rainbow, .sweep, .spiral, .twinkle, .pulse, .gradient]
+    public static let all: [Effect] = [.rainbow, .sweep, .spiral, .twinkle, .pulse, .gradient, .code]
 
     public static func named(_ id: String) -> Effect? {
         all.first { $0.id == id }
