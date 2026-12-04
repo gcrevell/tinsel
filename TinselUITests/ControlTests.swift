@@ -21,6 +21,17 @@ final class ControlTests: XCTestCase {
         XCTAssert(waitUntil(app.switches["Window"], is: "1"))
     }
 
+    func testShowsALightsDetails() {
+        let app = XCUIApplication.demo()
+        app.staticTexts["Tree Left"].tap()
+        XCTAssert(app.switches["Power"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        XCTAssert(app.staticTexts["Group, Christmas Tree"].waitForExistence(timeout: 5), "Tree Left's page doesn't say its group.")
+        XCTAssert(app.staticTexts["LEDs, 400"].exists)
+        XCTAssert(app.staticTexts["3D layout, Mapped"].exists)
+        keepScreenshot("light-details")
+    }
+
     func testDimsAGroupAndKeepsItsBrightnessOnceOff() {
         let app = XCUIApplication.demo()
         app.staticTexts["Christmas Tree"].tap()
@@ -143,8 +154,9 @@ final class ControlTests: XCTestCase {
         XCTAssert(app.staticTexts["Warm white · 80%"].waitForExistence(timeout: 5))
         let stage = app.descendants(matching: .any)["3D preview of every LED. Drag sideways to turn it."]
         let facing = stage.screenshot().pngRepresentation
-        stage.swipeUp()
         stage.swipeDown()
+        stage.swipeUp()
+        app.swipeDown()
         XCTAssert(waitUntil(stage, looksLike: facing), "A drag that starts upwards or downwards turned the stage.")
         stage.swipeLeft()
         XCTAssertNotEqual(stage.screenshot().pngRepresentation, facing, "A sideways drag didn't turn the stage.")
