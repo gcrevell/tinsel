@@ -8,6 +8,10 @@ public enum Choice: Equatable, Sendable {
     public var color: RGB? {
         if case .color(let rgb) = self { rgb } else { nil }
     }
+
+    public var effectID: Int? {
+        if case .effect(let id) = self { id } else { nil }
+    }
 }
 
 extension AppModel {

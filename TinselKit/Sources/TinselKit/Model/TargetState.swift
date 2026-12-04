@@ -57,6 +57,25 @@ extension AppModel {
         await perform(target) { try await $0.showColor(color) }
     }
 
+    /// How many built-in effects every light in `target` has, or nil until each one has said.
+    public func effectCount(of target: Target) -> Int? {
+        let counts = members(of: target).map { effectCounts[$0.id] }
+        guard !counts.isEmpty, !counts.contains(nil) else { return nil }
+        return counts.compactMap { $0 }.min()
+    }
+
+    /// Asks each light in `target` that hasn't said yet how many effects it has, and returns whether they all have now.
+    public func loadEffectCounts(_ target: Target) async -> Bool {
+        let missing = members(of: target).filter { effectCounts[$0.id] == nil }.map { ($0.id, connection(to: $0)) }
+        await withTaskGroup(of: (String, Int?).self) { group in
+            for (id, light) in missing {
+                group.addTask { (id, try? await light.effectCount()) }
+            }
+            for await (id, count) in group { effectCounts[id] = count }
+        }
+        return effectCount(of: target) != nil
+    }
+
     /// Reads the layout of each light in `target`, or of every light, that Tinsel hasn't read yet.
     public func loadLayouts(_ target: Target? = nil) async {
         let missing = (target.map(members(of:)) ?? library.lights).filter { layouts[$0.id] == nil }.map { ($0.id, connection(to: $0)) }

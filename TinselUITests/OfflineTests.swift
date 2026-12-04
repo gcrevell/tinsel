@@ -22,5 +22,8 @@ final class OfflineTests: XCTestCase {
         let reason = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Tree Right: The request timed out.")).firstMatch
         XCTAssert(reason.waitForExistence(timeout: 5))
         keepScreenshot("offline-controls")
+        app.swipeUp()
+        XCTAssert(app.staticTexts["Tinsel lists the effects once it can reach the lights."].exists)
+        keepScreenshot("offline-effects")
     }
 }

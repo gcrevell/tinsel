@@ -19,6 +19,8 @@ public final class AppModel {
     public internal(set) var library: Library
     public internal(set) var reach: [String: Reach] = [:]
     public internal(set) var layouts: [String: Layout] = [:]
+    /// How many built-in effects each light has, once it has said.
+    public internal(set) var effectCounts: [String: Int] = [:]
     /// The last thing that went wrong, for the app to show.
     public var problem: String?
     /// The color or effect each light or group is changing to, until its lights have it.
@@ -123,6 +125,7 @@ public final class AppModel {
         connections[id] = nil
         reach[id] = nil
         layouts[id] = nil
+        effectCounts[id] = nil
     }
 
     public func save(_ group: SavedGroup) throws {
