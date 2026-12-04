@@ -128,6 +128,10 @@ actor FakeLight: LightTransport {
             availableFrames -= frames
             pendingMovie = nil
             return [:]
+        case ("POST", "led/layout/full"):
+            #expect(body["source"] as? String == "3d" && body["synthesized"] as? Bool == false)
+            layout = try JSONDecoder().decode(Layout.self, from: try #require(request.body))
+            return ["parsed_coordinates": layout.coordinates.count]
         case ("GET", "led/layout/full"):
             let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(layout)) as? [String: Any]
             return encoded
