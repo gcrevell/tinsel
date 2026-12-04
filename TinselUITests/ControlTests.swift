@@ -21,12 +21,24 @@ final class ControlTests: XCTestCase {
         XCTAssert(waitUntil(app.switches["Window"], is: "1"))
     }
 
-    func testShowsALightsColourAndTurnsItsStage() {
+    func testShowsALightAndTurnsItsStageWithSidewaysDragsOnly() {
         let app = XCUIApplication.demo()
         app.staticTexts["Window"].tap()
         XCTAssert(waitUntil(app.switches["Power"], is: "1"))
         XCTAssert(app.staticTexts["Warm white · 80%"].waitForExistence(timeout: 5))
-        app.descendants(matching: .any)["3D preview of every LED. Drag to turn it."].swipeLeft()
+        let stage = app.descendants(matching: .any)["3D preview of every LED. Drag sideways to turn it."]
+        let facing = stage.screenshot().pngRepresentation
+        stage.swipeUp()
+        XCTAssert(waitUntil(stage, looksLike: facing), "A drag that starts upwards turned the stage.")
+        stage.swipeLeft()
+        XCTAssertNotEqual(stage.screenshot().pngRepresentation, facing, "A sideways drag didn't turn the stage.")
         keepScreenshot("window-controls")
+    }
+
+    private func waitUntil(_ element: XCUIElement, looksLike png: Data) -> Bool {
+        let looksTheSame = NSPredicate { _, _ in
+            MainActor.assumeIsolated { element.screenshot().pngRepresentation == png }
+        }
+        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: looksTheSame, object: nil)], timeout: 5) == .completed
     }
 }
