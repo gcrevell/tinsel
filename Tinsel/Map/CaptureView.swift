@@ -13,6 +13,7 @@ struct CaptureView: View {
     @State private var failure: String?
     @State private var attempt = 0
     @State private var started = Date.now
+    @State private var saving = false
 
     var body: some View {
         ZStack {
@@ -28,6 +29,7 @@ struct CaptureView: View {
                     .buttonStyle(.glass)
                     .buttonBorderShape(.circle)
                     .accessibilityLabel("Close")
+                    .disabled(saving)
                     Spacer()
                     sidePill
                     Spacer()
@@ -49,6 +51,7 @@ struct CaptureView: View {
         .environment(\.colorScheme, .dark)
         .statusBarHidden()
         .task(id: attempt) { await captureSide() }
+        .task(id: saving) { if saving { await save() } }
     }
 
     private var sidePill: some View {
@@ -89,8 +92,10 @@ struct CaptureView: View {
                 Label(failure, systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote)
                     .foregroundStyle(Color.stateWarning)
-                Button("Try Again", systemImage: "arrow.clockwise") { attempt += 1 }
-                    .buttonStyle(PrimaryButtonStyle())
+                Button("Try Again", systemImage: "arrow.clockwise") {
+                    if views.count < sides.count { attempt += 1 } else { saving = true }
+                }
+                .buttonStyle(PrimaryButtonStyle())
             } else if current == nil && views.count < sides.count {
                 Text("Side \(views.count) done. Walk a quarter of the way around the tree to the right.")
                     .font(.footnote)
@@ -98,8 +103,9 @@ struct CaptureView: View {
                 Button("Start Side \(views.count + 1)", systemImage: "camera.fill") { attempt += 1 }
                     .buttonStyle(PrimaryButtonStyle())
             } else if current == nil {
-                Button("Done", action: close)
+                Button(saving ? "Saving…" : "Done") { saving = true }
                     .buttonStyle(PrimaryButtonStyle())
+                    .disabled(saving)
             }
             if views.count < sides.count {
                 Button(role: .cancel, action: close) {
@@ -142,6 +148,16 @@ struct CaptureView: View {
             failure = error.localizedDescription
         }
         current = nil
+    }
+
+    private func save() async {
+        failure = nil
+        do {
+            try await model.saveMap(from: views, for: target)
+            close()
+        } catch {
+            (failure, saving) = (error.localizedDescription, false)
+        }
     }
 }
 
