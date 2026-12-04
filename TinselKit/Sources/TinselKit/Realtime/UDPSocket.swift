@@ -4,10 +4,14 @@ import Foundation
 public final class UDPSocket: Sendable {
     private let descriptor: Int32
 
-    public init() throws {
+    public init(broadcast: Bool = false) throws {
         descriptor = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
         guard descriptor >= 0 else {
             throw LightError("Couldn't open a UDP socket: \(String(cString: strerror(errno)))")
+        }
+        var on: Int32 = 1
+        if broadcast {
+            setsockopt(descriptor, SOL_SOCKET, SO_BROADCAST, &on, socklen_t(MemoryLayout<Int32>.size))
         }
     }
 
@@ -33,5 +37,23 @@ public final class UDPSocket: Sendable {
         guard sent == packet.count else {
             throw LightError("Couldn't send to \(host): \(String(cString: strerror(errno)))")
         }
+    }
+
+    /// The next packet and who sent it, or nil if none arrives in time.
+    public func receive(timeout: Duration) -> (packet: Data, sender: String)? {
+        var poller = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
+        let milliseconds = Int32(timeout.components.seconds * 1000 + timeout.components.attoseconds / 1_000_000_000_000_000)
+        guard poll(&poller, 1, milliseconds) > 0 else { return nil }
+        var buffer = [UInt8](repeating: 0, count: 2048)
+        var address = sockaddr_in()
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let count = withUnsafeMutablePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                recvfrom(descriptor, &buffer, buffer.count, 0, $0, &length)
+            }
+        }
+        guard count >= 0 else { return nil }
+        let sender = withUnsafeBytes(of: address.sin_addr) { $0.map(String.init).joined(separator: ".") }
+        return (Data(buffer.prefix(count)), sender)
     }
 }
