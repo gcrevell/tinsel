@@ -35,6 +35,7 @@ The build should finish with no warnings.
 The UI tests in `TinselUITests` tap through the app on the demo lights, so they never change a real light. Each one keeps a screenshot in the result bundle:
 
 ```sh
+rm -rf ui.xcresult shots
 xcodebuild test -project Tinsel.xcodeproj -scheme Tinsel \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro Max' \
   -only-testing:TinselUITests -resultBundlePath ui.xcresult

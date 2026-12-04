@@ -13,7 +13,8 @@ final class AddLightTests: XCTestCase {
         XCTAssert(address.waitForExistence(timeout: 5))
         address.typeText("demo-attic")
         app.buttons["Add"].tap()
-        XCTAssert(app.staticTexts["There's no demo light at demo-attic"].waitForExistence(timeout: 5))
+        let problem = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "No light answered at demo-attic.")).firstMatch
+        XCTAssert(problem.waitForExistence(timeout: 5))
         keepScreenshot("add-light-problem")
     }
 
