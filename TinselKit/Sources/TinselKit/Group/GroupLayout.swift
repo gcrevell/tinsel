@@ -31,4 +31,10 @@ extension LightGroup {
         }
         _ = try await concurrently { try await members[$0].light.setLayout(shares[$0], ledCount: members[$0].ledCount) }
     }
+
+    /// Writes each member back a layout it had, such as the copies `layouts()` read before mapping.
+    public func restore(_ layouts: [Layout]) async throws {
+        precondition(layouts.count == members.count, "\(layouts.count) layouts for \(members.count) lights")
+        _ = try await concurrently { try await members[$0].light.setLayout(layouts[$0], ledCount: members[$0].ledCount) }
+    }
 }

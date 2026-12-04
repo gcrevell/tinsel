@@ -44,4 +44,14 @@ struct GroupLayoutTests {
         #expect(await first.layout == before)
         #expect(await first.calls.isEmpty)
     }
+
+    @Test func restoresEachLightsOldLayout() async throws {
+        let group = group
+        let old = [Layout(source: "linear", synthesized: true, coordinates: Array(points.prefix(2))), Layout(source: "3d", coordinates: [points[0]])]
+        try await group.setLayout(points)
+        try await group.restore(old)
+        #expect(await first.layout == old[0])
+        #expect(await second.layout.coordinates == old[1].coordinates)
+        #expect(await second.layout.synthesized == false)
+    }
 }
