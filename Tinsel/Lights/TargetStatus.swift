@@ -30,7 +30,7 @@ struct StatusLine: View {
     }
 }
 
-/// The target's LEDs, lit the colour it's showing, or warm white for anything else.
+/// The target's LEDs, lit the color it's showing, or warm white for anything else.
 struct TargetThumbnail: View {
     @Environment(AppModel.self) private var model
     let target: Target
@@ -49,7 +49,7 @@ struct TargetThumbnail: View {
 }
 
 extension TargetState {
-    /// Each LED lit the colour the target's showing, or warm white for anything else, dimmed with its brightness.
+    /// Each LED lit the color the target's showing, or warm white for anything else, dimmed with its brightness.
     func glow(count: Int) -> [UInt8] {
         Array(repeating: glow, count: count).flatMap { $0 }
     }

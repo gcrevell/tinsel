@@ -29,7 +29,7 @@ struct LightControlTests {
         #expect(await fake.brightness == 100)
     }
 
-    @Test func showsAColour() async throws {
+    @Test func showsAColor() async throws {
         let light = light
         let warmWhite = RGB(red: 255, green: 180, blue: 100)
         try await light.showColor(warmWhite)

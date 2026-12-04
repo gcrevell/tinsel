@@ -64,7 +64,7 @@ extension Effect {
         .range("rings", "Rings", 1, 6, 1, 2),
         .range("width", "Ring width", 0.05, 0.8, 0.05, 0.3),
         .range("cycles", "Speed (rings per loop)", -4, 4, 1, 1),
-        .range("height", "Centre height", 0, 1, 0.05, 0.5),
+        .range("height", "Center height", 0, 1, 0.05, 0.5),
     ]) { o in
         let color = o.color("color"), background = o.color("background"), rings = o.number("rings")
         let width = o.number("width"), cycles = o.number("cycles"), height = o.number("height")

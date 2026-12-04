@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// The Satellite Nebula theme's colours, each for the role its name says.
+/// The Satellite Nebula theme's colors, each for the role its name says.
 extension Color {
     static let surfacePage = Color(dark: 0x1C1C1F, light: 0xF2F2F4)
     static let surfacePanel = Color(dark: 0x252529, light: 0xFFFFFF)

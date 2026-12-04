@@ -30,7 +30,7 @@ struct MappingTests {
         #expect(layout[250..<255].allSatisfy { $0 == layout[255] })
     }
 
-    @Test func treatsSpotsFarFromBothNeighboursAsNotFound() throws {
+    @Test func treatsSpotsFarFromBothNeighborsAsNotFound() throws {
         var strays = [Side.front, .right].map { photo(of: tree, from: $0, distance: 4, lift: 0, miss: 0, hideFarSide: true) }
         var missing = strays
         for (n, i) in [0, 37, 120, 249, 250, 399].enumerated() {
@@ -81,7 +81,7 @@ func spiralTree(ledCount: Int) -> [SIMD3<Double>] {
     }
 }
 
-/// A pinhole photo from `distance` metres, aimed `miss` metres to the right of the trunk.
+/// A pinhole photo from `distance` meters, aimed `miss` meters to the right of the trunk.
 func photo(of tree: [SIMD3<Double>], from side: Side, distance: Double, lift: Double, miss: Double, hideFarSide: Bool) -> MappingView {
     let angle = Double(side.rawValue) * .pi / 180
     let toCamera = SIMD3(sin(angle), 0, cos(angle))
@@ -89,15 +89,15 @@ func photo(of tree: [SIMD3<Double>], from side: Side, distance: Double, lift: Do
     let forward = normalize(SIMD3(0, 1, 0) - camera)
     let right = normalize(cross(forward, SIMD3(0, 1, 0)))
     let up = cross(right, forward)
-    let centre = 0.28
+    let center = 0.28
     let spots: [Spot?] = tree.map { point in
         let flat = SIMD3(point.x, 0, point.z)
         if hideFarSide && length(flat) > 0.1 && dot(normalize(flat), toCamera) < -0.4 { return nil }
         let seen = point - camera - miss * right
         let depth = dot(seen, forward)
-        return Spot(x: centre + 1.5 * dot(seen, right) / depth, y: 0.5 - 1.5 * dot(seen, up) / depth)
+        return Spot(x: center + 1.5 * dot(seen, right) / depth, y: 0.5 - 1.5 * dot(seen, up) / depth)
     }
-    return MappingView(side: side, centre: centre, spots: spots)
+    return MappingView(side: side, center: center, spots: spots)
 }
 
 /// The largest difference on any axis between a layout and the tree it maps, with both scaled the way layouts are.

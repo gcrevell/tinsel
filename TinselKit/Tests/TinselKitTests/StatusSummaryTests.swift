@@ -14,7 +14,7 @@ struct StatusSummaryTests {
 
     @Test func callsWarmWhiteByName() {
         #expect(status(.color).summary == "Warm white")
-        #expect(status(.color, color: RGB(red: 255, green: 0, blue: 0)).summary == "Colour")
+        #expect(status(.color, color: RGB(red: 255, green: 0, blue: 0)).summary == "Color")
     }
 
     @Test func namesEachOtherMode() {
