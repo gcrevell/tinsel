@@ -22,3 +22,33 @@ public struct Layout: Codable, Sendable, Equatable {
         self.coordinates = coordinates
     }
 }
+
+extension Light {
+    /// Replaces where the light thinks each LED is: x and z from -1 to 1, y from 0 at the floor to 1 at the top.
+    public func setLayout(_ coordinates: [Layout.Point], ledCount: Int) async throws {
+        guard coordinates.count == ledCount else {
+            throw LightError("\(host) has \(ledCount) LEDs, so its layout needs \(ledCount) points, not \(coordinates.count)")
+        }
+        let layout = NewLayout(coordinates: coordinates)
+        let reply: LayoutReply = try await call("POST", "led/layout/full", json: layout)
+        guard reply.parsedCoordinates == ledCount else {
+            throw LightError("\(host) read \(reply.parsedCoordinates) of the layout's \(ledCount) points")
+        }
+    }
+}
+
+private struct NewLayout: Encodable {
+    var source = "3d"
+    var synthesized = false
+    var aspectXY = 0
+    var aspectXZ = 0
+    var coordinates: [Layout.Point]
+}
+
+private struct LayoutReply: Decodable {
+    var parsedCoordinates: Int
+
+    enum CodingKeys: String, CodingKey {
+        case parsedCoordinates = "parsed_coordinates"
+    }
+}
