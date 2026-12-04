@@ -92,6 +92,40 @@ final class ControlTests: XCTestCase {
         XCTAssertEqual(sliderValues(app), ["224", "16", "47"], "The picker doesn't open on the tree's color.")
     }
 
+    func testPlaysAnEffectOnAGroupAndTurnsBackOnToIt() {
+        let app = XCUIApplication.demo()
+        app.staticTexts["Christmas Tree"].tap()
+        XCTAssert(app.staticTexts["Glow · 80%"].waitForExistence(timeout: 5))
+        let effect = app.buttons["Effect 3"]
+        XCTAssert(effect.waitForExistence(timeout: 5), "The tree's effects didn't load.")
+        XCTAssertFalse(effect.isSelected)
+        effect.tap()
+        XCTAssert(effect.isSelected, "Effect 3 isn't ringed as soon as it's tapped.")
+        XCTAssert(app.staticTexts["Effect · 80%"].waitForExistence(timeout: 5), "The tree didn't play the effect.")
+        XCTAssert(effect.isSelected)
+        keepScreenshot("tree-effect")
+        let power = app.switches["Power"].switches.firstMatch
+        power.tap()
+        XCTAssert(app.staticTexts["Effect · 80%"].waitForNonExistence(timeout: 5), "The tree didn't turn off.")
+        XCTAssertFalse(effect.isSelected, "Effect 3 is still ringed while the tree's off.")
+        power.tap()
+        XCTAssert(app.staticTexts["Effect · 80%"].waitForExistence(timeout: 5), "The tree didn't turn back on to its effect.")
+        XCTAssert(effect.isSelected)
+        app.buttons["Red"].tap()
+        XCTAssertFalse(effect.isSelected, "Effect 3 is still ringed once a color's tapped.")
+        XCTAssert(app.staticTexts["Color · 80%"].waitForExistence(timeout: 5))
+    }
+
+    func testRingsTheEffectALightIsPlaying() {
+        let app = XCUIApplication.demo()
+        app.staticTexts["Porch"].tap()
+        XCTAssert(app.staticTexts["Effect · 80%"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Effect 1"].waitForExistence(timeout: 5), "The porch's effects didn't load.")
+        XCTAssert(app.buttons["Effect 1"].isSelected, "The porch's effect isn't ringed.")
+        app.swipeUp()
+        keepScreenshot("porch-effects")
+    }
+
     private func sliderValues(_ app: XCUIApplication) -> [String?] {
         ["Red", "Green", "Blue"].map { app.textFields[$0].value as? String }
     }
@@ -110,7 +144,8 @@ final class ControlTests: XCTestCase {
         let stage = app.descendants(matching: .any)["3D preview of every LED. Drag sideways to turn it."]
         let facing = stage.screenshot().pngRepresentation
         stage.swipeUp()
-        XCTAssert(waitUntil(stage, looksLike: facing), "A drag that starts upwards turned the stage.")
+        stage.swipeDown()
+        XCTAssert(waitUntil(stage, looksLike: facing), "A drag that starts upwards or downwards turned the stage.")
         stage.swipeLeft()
         XCTAssertNotEqual(stage.screenshot().pngRepresentation, facing, "A sideways drag didn't turn the stage.")
         keepScreenshot("window-controls")

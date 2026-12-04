@@ -65,6 +65,11 @@ extension TargetState {
     var color: RGB? {
         if case .on(let status) = self, status.mode.mode == .color { status.color } else { nil }
     }
+
+    /// The built-in effect that's playing, or nil while the target's off or playing something else.
+    var effectID: Int? {
+        if case .on(let status) = self, status.mode.mode == .effect { status.effectID } else { nil }
+    }
 }
 
 extension RGB {

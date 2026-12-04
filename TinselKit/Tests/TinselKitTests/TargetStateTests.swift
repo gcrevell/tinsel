@@ -88,6 +88,27 @@ struct TargetStateTests {
         #expect(model.state(of: .group(model.library.groups[0].id)) == .offline("Tree: a didn't answer\nTree: b didn't answer"))
     }
 
+    @Test func countsTheEffectsEveryLightInAGroupHas() async {
+        #expect(model.effectCount(of: tree) == nil)
+        #expect(await model.loadEffectCounts(tree))
+        #expect(model.effectCount(of: tree) == 5)
+        model.effectCounts["demo-tree-right"] = 3
+        #expect(model.effectCount(of: tree) == 3)
+    }
+
+    @Test func saysWhenALightWontSayWhichEffectsItHas() async throws {
+        let quiet = FakeLight()
+        let model = AppModel(file: nil, transport: FakeLights(lights: ["a": FakeLight(), "b": quiet]))
+        try await model.addLight(host: "a")
+        try await model.addLight(host: "b")
+        try model.save(SavedGroup(name: "Pair", lightIDs: ["a", "b"]))
+        await quiet.answer("led/effects", status: 500)
+        let pair = Target.group(model.library.groups[0].id)
+        #expect(await !model.loadEffectCounts(pair))
+        #expect(model.effectCount(of: pair) == nil)
+        #expect(model.effectCount(of: .light("a")) == 5)
+    }
+
     @Test func numbersAGroupsLEDsAcrossItsLights() async {
         #expect(model.points(for: tree) == nil)
         await model.loadLayouts(tree)

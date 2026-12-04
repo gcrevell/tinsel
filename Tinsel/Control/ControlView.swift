@@ -40,6 +40,14 @@ struct ControlView: View {
                 Text("Every LED shows the same color.")
             }
             .panelRow()
+            Section {
+                EffectsRow(target: target)
+            } header: {
+                Text("Effects")
+            } footer: {
+                Text("Built into the lights.")
+            }
+            .panelRow()
         }
         .themedListBackground()
         .navigationTitle(model.name(of: target))
