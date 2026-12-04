@@ -15,6 +15,8 @@ struct CaptureView: View {
 
     var body: some View {
         ZStack {
+            FoundSpots(view: current ?? views.last, marksNewest: current != nil).ignoresSafeArea()
+            GuideLine().ignoresSafeArea()
             VStack(spacing: 12) {
                 HStack {
                     Button(action: close) {
@@ -119,5 +121,53 @@ struct CaptureView: View {
             failure = error.localizedDescription
         }
         current = nil
+    }
+}
+
+/// Each LED found so far where the camera saw it.
+struct FoundSpots: View {
+    let view: MappingView?
+    let marksNewest: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            guard let view else { return }
+            let scale = min(size.width / (2 * view.center), size.height)
+            let origin = CGPoint(x: size.width / 2 - view.center * scale, y: (size.height - scale) / 2)
+            func point(_ spot: Spot) -> CGPoint { CGPoint(x: origin.x + spot.x * scale, y: origin.y + spot.y * scale) }
+            for spot in view.spots.compactMap(\.self) {
+                let at = point(spot)
+                context.stroke(Path(ellipseIn: CGRect(x: at.x - 3.5, y: at.y - 3.5, width: 7, height: 7)),
+                               with: .color(Color.stateSuccess.opacity(0.75)), lineWidth: 1.2)
+            }
+            guard marksNewest, let newest = view.spots.last.flatMap(\.self) else { return }
+            let at = point(newest)
+            var corners = Path()
+            for (dx, dy) in [(-1.0, -1.0), (1, -1), (-1, 1), (1, 1)] {
+                let corner = CGPoint(x: at.x + dx * 22, y: at.y + dy * 22)
+                corners.move(to: CGPoint(x: corner.x - dx * 10, y: corner.y))
+                corners.addLine(to: corner)
+                corners.addLine(to: CGPoint(x: corner.x, y: corner.y - dy * 10))
+            }
+            context.stroke(corners, with: .color(Color.synAmber), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Where to keep the tree's center, down the middle of the camera.
+struct GuideLine: View {
+    var body: some View {
+        GeometryReader { geometry in
+            let line = Path { path in
+                path.move(to: CGPoint(x: geometry.size.width / 2, y: 0))
+                path.addLine(to: CGPoint(x: geometry.size.width / 2, y: geometry.size.height))
+            }
+            line.stroke(Color.white.opacity(0.75), style: StrokeStyle(lineWidth: 1.5, dash: [10, 7]))
+                .shadow(color: .black.opacity(0.6), radius: 2)
+            line.stroke(Color.accentPrimary.opacity(0.35), lineWidth: 8)
+                .blur(radius: 6)
+        }
+        .allowsHitTesting(false)
     }
 }
