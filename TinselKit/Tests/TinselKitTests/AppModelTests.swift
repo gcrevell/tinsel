@@ -20,6 +20,25 @@ struct AppModelTests {
         #expect(status.mode.mode == .movie)
     }
 
+    @Test func saysWhenNoLightAnswers() async throws {
+        let model = AppModel(file: nil, transport: Unreachable())
+        let error = await #expect(throws: LightError.self) { try await model.addLight(host: " 10.0.0.9 ") }
+        #expect(error?.message.hasPrefix(
+            "No light answered at 10.0.0.9. Check that it's switched on and on the same Wi-Fi as this device. (") == true)
+        await #expect(throws: LightError("Type the light's IP address, like 10.0.0.21.")) {
+            try await model.addLight(host: " ")
+        }
+        #expect(model.library.lights.isEmpty)
+    }
+
+    @Test func addsNothingOnceCancelled() async throws {
+        let model = AppModel(file: nil, transport: Slow(light: FakeLight()))
+        let adding = Task { try await model.addLight(host: "a") }
+        adding.cancel()
+        await #expect(throws: CancellationError.self) { try await adding.value }
+        #expect(model.library.lights.isEmpty)
+    }
+
     @Test func keepsTheLibraryBetweenLaunches() async throws {
         let model = model
         try await model.addLight(host: "a")
@@ -73,6 +92,22 @@ struct FakeLights: LightTransport {
 
     func send(_ request: LightRequest, to host: String) async throws -> LightResponse {
         guard let light = lights[host] else { throw LightError("No fake light at \(host)") }
+        return try await light.send(request, to: host)
+    }
+}
+
+struct Unreachable: LightTransport {
+    func send(_ request: LightRequest, to host: String) async throws -> LightResponse {
+        throw URLError(.timedOut)
+    }
+}
+
+/// Answers after a moment, even once the task that asked has been cancelled.
+struct Slow: LightTransport {
+    let light: FakeLight
+
+    func send(_ request: LightRequest, to host: String) async throws -> LightResponse {
+        try? await Task.sleep(for: .milliseconds(100))
         return try await light.send(request, to: host)
     }
 }

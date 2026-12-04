@@ -100,7 +100,16 @@ public final class AppModel {
     @discardableResult
     public func addLight(host: String) async throws -> SavedLight {
         let host = host.trimmingCharacters(in: .whitespaces)
-        let saved = SavedLight(host: host, gestalt: try await Light(host: host, transport: transport).gestalt())
+        guard !host.isEmpty else { throw LightError("Type the light's IP address, like 10.0.0.21.") }
+        let gestalt: Gestalt
+        do {
+            gestalt = try await Light(host: host, transport: transport).gestalt()
+        } catch let error as URLError {
+            throw LightError(
+                "No light answered at \(host). Check that it's switched on and on the same Wi-Fi as this device. (\(error.localizedDescription))")
+        }
+        try Task.checkCancellation()
+        let saved = SavedLight(host: host, gestalt: gestalt)
         change { $0.add(saved) }
         await refresh(.light(saved.id))
         return saved

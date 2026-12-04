@@ -3,6 +3,7 @@ import TinselKit
 
 struct LightsList: View {
     @Environment(AppModel.self) private var model
+    @State private var addingLight = false
 
     var body: some View {
         List {
@@ -22,12 +23,21 @@ struct LightsList: View {
         .themedListBackground()
         .overlay {
             if model.library.lights.isEmpty {
-                ContentUnavailableView(
-                    "No Lights Yet", systemImage: "lightbulb.2",
-                    description: Text("Add a light by its IP address, which the Twinkly app shows under the light's settings."))
+                ContentUnavailableView {
+                    Label("No Lights Yet", systemImage: "lightbulb.2")
+                } description: {
+                    Text("Add a light by its IP address, which the Twinkly app shows under the light's settings.")
+                } actions: {
+                    Button("Add Light") { addingLight = true }
+                        .buttonStyle(.glassProminent)
+                }
             }
         }
         .navigationTitle("Lights")
+        .toolbar {
+            Button("Add Light", systemImage: "plus") { addingLight = true }
+        }
+        .sheet(isPresented: $addingLight) { AddLightSheet() }
         .refreshable { await model.refresh() }
         .task(id: model.library.lights) { await model.loadLayouts() }
     }

@@ -35,10 +35,11 @@ struct DemoLightsTests {
         #expect(try await light.layout().coordinates == flat)
     }
 
-    @Test func namesAHostThatIsntADemoLight() async throws {
-        await #expect(throws: LightError("There's no demo light at 10.0.0.9")) {
+    @Test func answersLikeTheNetworkForAHostThatIsntADemoLight() async throws {
+        let error = await #expect(throws: URLError.self) {
             try await Light(host: "10.0.0.9", transport: demo).gestalt()
         }
+        #expect(error?.code == .cannotFindHost)
     }
 
     @Test func groupsTheTreeInTheDemoModel() async throws {
