@@ -28,6 +28,44 @@ final class LightsListTests: XCTestCase {
         XCTAssertEqual(app.staticTexts.matching(identifier: "Glow · 80%").count, 3)
     }
 
+    func testRemovesALight() {
+        let app = XCUIApplication.demo()
+        let window = row("Window", in: app)
+        XCTAssert(window.waitForExistence(timeout: 5))
+        window.swipeLeft()
+        app.buttons["Remove"].tap()
+        XCTAssert(app.staticTexts["The light keeps playing. To control it again, add it by its IP address."].waitForExistence(timeout: 5))
+        keepScreenshot("remove-light")
+        app.buttons["Remove Light"].tap()
+        XCTAssert(window.waitForNonExistence(timeout: 5))
+        XCTAssert(row("Porch", in: app).exists)
+    }
+
+    func testRemovingATreeLightLeavesTheOtherInItsGroup() {
+        let app = XCUIApplication.demo()
+        let left = row("Tree Left", in: app)
+        XCTAssert(left.waitForExistence(timeout: 5))
+        left.swipeLeft()
+        app.buttons["Remove"].tap()
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "It also leaves Christmas Tree.")).firstMatch
+            .waitForExistence(timeout: 5))
+        app.buttons["Remove Light"].tap()
+        XCTAssert(row("Christmas Tree", in: app).staticTexts["1 light · 400 LEDs"].waitForExistence(timeout: 5))
+    }
+
+    func testDeletesAGroupAndKeepsItsLights() {
+        let app = XCUIApplication.demo()
+        let tree = row("Christmas Tree", in: app)
+        XCTAssert(tree.waitForExistence(timeout: 5))
+        tree.swipeLeft()
+        app.buttons["Delete"].tap()
+        XCTAssert(app.staticTexts["Its lights stay in Tinsel."].waitForExistence(timeout: 5))
+        keepScreenshot("delete-group-swipe")
+        app.buttons["Delete Group"].tap()
+        XCTAssert(tree.waitForNonExistence(timeout: 5))
+        XCTAssert(row("Tree Left", in: app).staticTexts["400 LEDs"].exists)
+    }
+
     func testEmptyPageHasNothingToScroll() {
         let app = XCUIApplication.demo(noLights: true)
         XCTAssert(app.staticTexts["No Lights Yet"].waitForExistence(timeout: 5))
