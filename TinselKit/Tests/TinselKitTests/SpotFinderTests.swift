@@ -53,4 +53,16 @@ struct SpotFinderTests {
         let spot = try #require(Mapping.spot(lit: image(room(seed: 2), lamp, glow(at: 250, 40, brightness: 120)), dark: image(room(seed: 1), lamp)))
         #expect(abs(spot.x * Double(height) - 250) < 0.5)
     }
+
+    @Test func shrinksACameraPlaneSkippingEachRowsPadding() {
+        let plane: [UInt8] = [
+            10, 20, 30, 40, 0, 99,
+            30, 40, 50, 60, 0, 99,
+            1, 1, 255, 255, 7, 99,
+            3, 3, 255, 255, 7, 99,
+        ]
+        let image = plane.withUnsafeBytes { LumaImage(plane: $0, width: 5, height: 4, bytesPerRow: 6, shrink: 2) }
+        #expect((image.width, image.height) == (2, 2))
+        #expect(image.pixels == [25, 45, 2, 255])
+    }
 }
