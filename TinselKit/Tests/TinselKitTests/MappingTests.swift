@@ -47,6 +47,14 @@ struct MappingTests {
         }
     }
 
+    @Test func judgesEachWireByTheGapsAlongIt() {
+        let lights = [0, Double.pi].flatMap { DemoLights.spiral(count: 400, turn: $0) }.map { SIMD3($0.x, $0.y, $0.z) }
+        for side in Side.allCases {
+            let view = photo(of: lights, from: side, distance: 8, lift: 0, miss: 0, hideFarSide: false)
+            #expect(Mapping.droppingStrays(from: view, wires: [400, 400]).spots == view.spots, "From the \(side)")
+        }
+    }
+
     @Test func needsTwoSides() {
         let views = [photo(of: tree, from: .front, distance: 4, lift: 0, miss: 0, hideFarSide: false)]
         #expect(throws: LightError("Map at least two sides of the tree")) {
