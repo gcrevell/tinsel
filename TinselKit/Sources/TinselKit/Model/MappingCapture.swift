@@ -34,6 +34,9 @@ extension AppModel {
                 try await preview.show(fps: 30, lighting(led))
                 try await Task.sleep(for: camera.settle)
                 let lit = try await camera.photo(from: side)
+                guard (lit.width, lit.height) == (dark.width, dark.height) else {
+                    throw LightError("The camera turned partway through the side. Hold it the same way, then try again.")
+                }
                 view.spots.append(await Task.detached { Mapping.spot(lit: lit, dark: dark) }.value)
                 progress(view)
             }
