@@ -5,6 +5,7 @@ struct LightsList: View {
     @Environment(AppModel.self) private var model
     @Binding var selection: Target?
     @State private var addingLight = false
+    @State private var makingGroup = false
 
     var body: some View {
         Group {
@@ -16,9 +17,14 @@ struct LightsList: View {
         }
         .navigationTitle("Lights")
         .toolbar {
-            Button("Add Light", systemImage: "plus") { addingLight = true }
+            Menu("Add", systemImage: "plus") {
+                Button("Add Light", systemImage: "lightbulb") { addingLight = true }
+                Button("New Group", systemImage: "square.stack.3d.up") { makingGroup = true }
+                    .disabled(model.library.lights.count < 2)
+            }
         }
         .sheet(isPresented: $addingLight) { AddLightSheet() }
+        .sheet(isPresented: $makingGroup) { GroupEditor() }
         .refreshable { await model.refresh() }
         .task(id: model.library.lights) { await model.loadLayouts() }
     }
