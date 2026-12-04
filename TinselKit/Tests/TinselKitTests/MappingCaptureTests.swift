@@ -54,7 +54,8 @@ struct MappingCaptureTests {
     let shown = ShownFrames()
 
     func model() async throws -> AppModel {
-        let model = AppModel(file: nil, transport: FakeLights(lights: ["first": first, "second": second]), packets: { [shown] in shown })
+        let lights = FakeLights(lights: ["first": first, "second": second])
+        let model = AppModel(file: nil, transport: Cancelable(lights: lights), packets: { [shown] in shown })
         try await model.addLight(host: "first")
         try await model.addLight(host: "second")
         try model.save(tree)
@@ -66,7 +67,7 @@ struct MappingCaptureTests {
         var photographed: [Int] = []
         let view = try await model.capture(
             .group(tree.id), from: .right, with: GridCamera(shown: shown, hosts: ["first", "second"])
-        ) { photographed.append($0) }
+        ) { photographed.append($0.count) }
         #expect(view.side == .right)
         #expect(view.center == 0.5)
         #expect(photographed == Array(1...8))
@@ -87,5 +88,28 @@ struct MappingCaptureTests {
         }
         #expect(await first.mode == "movie")
         #expect(await second.mode == "movie")
+    }
+
+    @Test func putsTheLightsBackWhenCanceled() async throws {
+        let model = try await model()
+        let camera = GridCamera(shown: shown, hosts: ["first", "second"])
+        let capturing = Task {
+            try await model.capture(.group(tree.id), from: .front, with: camera) { spots in
+                if spots.count == 2 { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+        }
+        await #expect(throws: CancellationError.self) { try await capturing.value }
+        #expect(await first.mode == "movie")
+        #expect(await second.mode == "movie")
+    }
+}
+
+/// Stops answering once the task that asked has been canceled, like URLSession.
+struct Cancelable: LightTransport {
+    let lights: FakeLights
+
+    func send(_ request: LightRequest, to host: String) async throws -> LightResponse {
+        try Task.checkCancellation()
+        return try await lights.send(request, to: host)
     }
 }
