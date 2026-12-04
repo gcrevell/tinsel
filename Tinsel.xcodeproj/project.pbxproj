@@ -277,6 +277,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Tinsel/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Tinsel;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Tinsel uses the camera to find where each LED is on your lights.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Tinsel controls your Twinkly lights over this network.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -308,6 +309,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Tinsel/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Tinsel;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Tinsel uses the camera to find where each LED is on your lights.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Tinsel controls your Twinkly lights over this network.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Archives Tinsel and uploads it to App Store Connect for TestFlight.
+# Usage: DEVELOPMENT_TEAM=<team ID> scripts/testflight
+set -euo pipefail
+
+: "${DEVELOPMENT_TEAM:?Set DEVELOPMENT_TEAM to your 10-character team ID, from developer.apple.com/account under Membership details.}"
+
+cd "$(dirname "$0")/.."
+build_number="$(date -u +%Y%m%d.%H%M)"
+archive=build/Tinsel.xcarchive
+export_options=build/ExportOptions.plist
+
+rm -rf build
+mkdir -p build
+cp ExportOptions.plist "$export_options"
+plutil -insert teamID -string "$DEVELOPMENT_TEAM" "$export_options"
+
+echo "Archiving build $build_number"
+xcodebuild archive \
+  -project Tinsel.xcodeproj \
+  -scheme Tinsel \
+  -configuration Release \
+  -destination 'generic/platform=iOS' \
+  -archivePath "$archive" \
+  -allowProvisioningUpdates \
+  DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" \
+  CURRENT_PROJECT_VERSION="$build_number"
+
+echo "Uploading build $build_number to App Store Connect"
+xcodebuild -exportArchive \
+  -archivePath "$archive" \
+  -exportOptionsPlist "$export_options" \
+  -exportPath build/export \
+  -allowProvisioningUpdates
+
+echo "Uploaded build $build_number. It shows up in App Store Connect under TestFlight once processing finishes."

@@ -13,6 +13,8 @@ SwiftUI app that controls Twinkly lights over their local API. See the README fo
 - This repo is public. Keep light addresses, network names, layouts from a real tree, team IDs and personal domains out of it.
 - The app is named Tinsel, not after Twinkly, which is a trademark. Name Twinkly only to say which lights it works with.
 - Signing in to a light ends any other session on it, Home Assistant's included. `Light` signs in only when a call needs a token, and signs in again once after a 401.
-- Don't set `DEVELOPMENT_TEAM` in the project. The team is picked in Xcode.
+- Don't set `DEVELOPMENT_TEAM` in the project. The team is picked in Xcode, and `scripts/testflight` takes it from the environment.
+- Leave `CURRENT_PROJECT_VERSION` at 1. `scripts/testflight` sets the build number for each upload.
+- `ITSAppUsesNonExemptEncryption` is `NO` because the app only uses plain HTTP and UDP. If it ever uses HTTPS, CryptoKit or other encryption, revisit that answer.
 - The app icon is drawn in `docs/app-icon.svg`. After changing it, export `Tinsel/Assets.xcassets/AppIcon.appiconset/AppIcon.png` at 1024×1024 with no alpha channel, or App Store Connect rejects the upload.
 - It targets iOS 27.0. Raise `IPHONEOS_DEPLOYMENT_TARGET` only when an API needs it, and then the README's requirements too.
