@@ -32,6 +32,21 @@ final class ControlTests: XCTestCase {
         keepScreenshot("light-details")
     }
 
+    func testRenamesALight() {
+        let app = XCUIApplication.demo()
+        app.staticTexts["Window"].tap()
+        XCTAssert(app.switches["Power"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        let name = app.textFields["Name"]
+        XCTAssert(name.waitForExistence(timeout: 5), "Window's page has no name field.")
+        name.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "Kitchen\n")
+        XCTAssert(app.navigationBars["Kitchen"].waitForExistence(timeout: 5), "The page isn't titled with the new name.")
+        keepScreenshot("renamed-light")
+        showLightsList(app)
+        XCTAssert(app.staticTexts["Kitchen"].waitForExistence(timeout: 5), "The Lights page doesn't show the new name.")
+    }
+
     func testDimsAGroupAndKeepsItsBrightnessOnceOff() {
         let app = XCUIApplication.demo()
         app.staticTexts["Christmas Tree"].tap()
