@@ -84,6 +84,17 @@ struct AppModelTests {
         await model.perform(.light("fake")) { try await $0.setBrightness(30) }
         #expect(model.problem == "fake answered led/out/brightness with HTTP status 500")
     }
+
+    @Test func renamesALightOnItAndInTheLibrary() async throws {
+        let model = model
+        try await model.addLight(host: "fake")
+        await model.renameLight("fake", to: " Porch ")
+        #expect(await fake.name == "Porch")
+        #expect(AppModel(file: file, transport: fake).library.light("fake")?.name == "Porch")
+        await model.renameLight("fake", to: String(repeating: "x", count: 33))
+        #expect(model.problem == "A light's name needs 1 to 32 characters, not 33")
+        #expect(model.library.light("fake")?.name == "Porch")
+    }
 }
 
 /// Separate fake lights, by host.
