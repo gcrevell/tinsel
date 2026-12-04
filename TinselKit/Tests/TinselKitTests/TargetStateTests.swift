@@ -119,4 +119,11 @@ struct TargetStateTests {
         await model.loadLayouts()
         #expect(model.points(for: .light("demo-window"))?.count == 250)
     }
+
+    @Test func saysWhetherEveryLightIsMappedOnceItsLayoutIsRead() async {
+        #expect(model.isMapped(tree) == nil)
+        await model.loadLayouts()
+        #expect(model.isMapped(tree) == true)
+        #expect(model.isMapped(.light("demo-porch")) == false)
+    }
 }

@@ -6,6 +6,7 @@ public actor DemoLights: LightTransport {
         var name: String
         var layout: [Layout.Point]
         var mode: String
+        var layoutSource = "3d"
         var brightness = 80
         var color = RGB.warmWhite
         var effectID = 0
@@ -18,8 +19,8 @@ public actor DemoLights: LightTransport {
     private var lights: [String: State] = [
         "demo-tree-left": State(name: "Tree Left", layout: DemoLights.spiral(count: 400, turn: 0), mode: "movie"),
         "demo-tree-right": State(name: "Tree Right", layout: DemoLights.spiral(count: 400, turn: .pi), mode: "movie"),
-        "demo-window": State(name: "Window", layout: DemoLights.window(count: 250), mode: "color"),
-        "demo-porch": State(name: "Porch", layout: DemoLights.eave(count: 200), mode: "effect"),
+        "demo-window": State(name: "Window", layout: DemoLights.window(count: 250), mode: "color", layoutSource: "2d"),
+        "demo-porch": State(name: "Porch", layout: DemoLights.eave(count: 200), mode: "effect", layoutSource: "linear"),
     ]
 
     public static let hosts = ["demo-tree-left", "demo-tree-right", "demo-window", "demo-porch"]
@@ -90,9 +91,10 @@ public actor DemoLights: LightTransport {
             light.availableFrames -= movie.frameCount
             light.pendingMovie = nil
         case ("GET", "led/layout/full"):
-            reply = try json(Layout(source: "3d", coordinates: light.layout))
+            reply = try json(Layout(source: light.layoutSource, coordinates: light.layout))
         case ("POST", "led/layout/full"):
-            light.layout = try JSONDecoder().decode(Layout.self, from: body).coordinates
+            let layout = try JSONDecoder().decode(Layout.self, from: body)
+            (light.layout, light.layoutSource) = (layout.coordinates, layout.source)
             reply = ["parsed_coordinates": light.layout.count]
         default:
             return LightResponse(status: 404, body: Data())

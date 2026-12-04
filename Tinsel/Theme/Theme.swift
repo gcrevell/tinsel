@@ -56,10 +56,13 @@ struct IconTile: View {
 struct StatusPill: View {
     let text: String
     var tint: Color = .stateSuccess
+    var dot = true
 
     var body: some View {
         HStack(spacing: 5) {
-            Circle().fill(tint).frame(width: 6, height: 6)
+            if dot {
+                Circle().fill(tint).frame(width: 6, height: 6)
+            }
             Text(text)
         }
         .font(.caption.weight(.semibold))

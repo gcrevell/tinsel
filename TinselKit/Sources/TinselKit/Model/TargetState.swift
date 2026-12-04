@@ -94,4 +94,11 @@ extension AppModel {
         guard !members.isEmpty, layouts.count == members.count else { return nil }
         return try? lightGroup(target).points(from: layouts)
     }
+
+    /// Whether every light in `target` knows where its LEDs are in 3D, or nil until each one's layout has been read.
+    public func isMapped(_ target: Target) -> Bool? {
+        let layouts = members(of: target).map { self.layouts[$0.id] }
+        guard !layouts.isEmpty, !layouts.contains(nil) else { return nil }
+        return layouts.allSatisfy { $0?.isMapped == true }
+    }
 }
