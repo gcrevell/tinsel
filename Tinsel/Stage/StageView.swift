@@ -90,27 +90,52 @@ struct PointCloud: View {
     }
 }
 
-/// A point cloud you turn by dragging, and reset with a double tap.
+/// A point cloud you turn by dragging sideways, and reset with a double tap.
 struct InteractiveStage: View {
     let points: [LEDPoint]
     let colors: [UInt8]
 
     @State private var camera = StageCamera()
-    @State private var lastDrag = CGSize.zero
 
     var body: some View {
         PointCloud(points: points, colors: colors, camera: camera)
             .contentShape(.rect)
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        camera.yaw += (value.translation.width - lastDrag.width) * 0.01
-                        camera.pitch = min(1.35, max(-1.35, camera.pitch + (value.translation.height - lastDrag.height) * 0.008))
-                        lastDrag = value.translation
-                    }
-                    .onEnded { _ in lastDrag = .zero })
+            .gesture(SidewaysPan { step in
+                camera.yaw += step.width * 0.01
+                camera.pitch = min(1.35, max(-1.35, camera.pitch + step.height * 0.008))
+            })
             .onTapGesture(count: 2) { camera = StageCamera() }
-            .accessibilityLabel("3D preview of every LED. Drag to turn it.")
+            .accessibilityLabel("3D preview of every LED. Drag sideways to turn it.")
+    }
+}
+
+/// A drag that has to start sideways, so one that starts up or down scrolls the page instead.
+/// Once it has started, it reports movement in any direction.
+struct SidewaysPan: UIGestureRecognizerRepresentable {
+    let moved: (CGSize) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let step = pan.translation(in: pan.view)
+        pan.setTranslation(.zero, in: pan.view)
+        moved(CGSize(width: step.x, height: step.y))
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator()
+    }
+
+    @MainActor final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
+            let velocity = pan.velocity(in: pan.view)
+            return abs(velocity.x) > abs(velocity.y)
+        }
     }
 }
 
