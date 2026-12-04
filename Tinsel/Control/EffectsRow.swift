@@ -24,7 +24,8 @@ struct EffectsRow: View {
         }
         .task(id: state) {
             guard state.canTurnOnOrOff else { return }
-            couldntRead = !(await model.loadEffectCounts(target))
+            let loaded = await model.loadEffectCounts(target)
+            if !Task.isCancelled { couldntRead = !loaded }
         }
     }
 
