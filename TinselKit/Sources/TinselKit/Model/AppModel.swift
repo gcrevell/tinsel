@@ -108,6 +108,7 @@ public final class AppModel {
             throw LightError(
                 "No light answered at \(host). Check that it's switched on and on the same Wi-Fi as this device. (\(error.localizedDescription))")
         }
+        try Task.checkCancellation()
         let saved = SavedLight(host: host, gestalt: gestalt)
         change { $0.add(saved) }
         await refresh(.light(saved.id))

@@ -5,7 +5,7 @@ struct AddLightSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var address = ""
-    @State private var adding = false
+    @State private var adding: Task<Void, Never>?
     @State private var problem: String?
     @FocusState private var typing: Bool
 
@@ -21,13 +21,13 @@ struct AddLightSheet: View {
                             .autocorrectionDisabled()
                             .multilineTextAlignment(.trailing)
                             .focused($typing)
-                            .onSubmit { Task { await add() } }
+                            .onSubmit(add)
                     }
                 } footer: {
                     Text("The Twinkly app shows it under the light's settings, and so does your router's list of devices.")
                 }
                 .panelRow()
-                if adding {
+                if adding != nil {
                     Section {
                         Label {
                             Text("Looking for a light at \(address)…")
@@ -45,7 +45,7 @@ struct AddLightSheet: View {
                 }
             }
             .themedListBackground()
-            .disabled(adding)
+            .disabled(adding != nil)
             .navigationTitle("Add Light")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -53,26 +53,28 @@ struct AddLightSheet: View {
                     Button("Cancel", systemImage: "xmark") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add", systemImage: "checkmark") { Task { await add() } }
+                    Button("Add", systemImage: "checkmark", action: add)
                         .buttonStyle(.glassProminent)
-                        .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty || adding)
+                        .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty || adding != nil)
                 }
             }
             .onAppear { typing = true }
+            .onDisappear { adding?.cancel() }
         }
         .tint(.accentPrimary)
     }
 
-    private func add() async {
-        guard !adding else { return }
-        adding = true
+    private func add() {
+        guard adding == nil else { return }
         problem = nil
-        do {
-            _ = try await model.addLight(host: address)
-            dismiss()
-        } catch {
-            problem = error.localizedDescription
+        adding = Task {
+            do {
+                try await model.addLight(host: address)
+                dismiss()
+            } catch {
+                problem = error.localizedDescription
+            }
+            adding = nil
         }
-        adding = false
     }
 }

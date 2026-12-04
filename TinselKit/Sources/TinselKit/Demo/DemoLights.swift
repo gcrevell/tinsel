@@ -33,7 +33,7 @@ public actor DemoLights: LightTransport {
     }
 
     public func send(_ request: LightRequest, to host: String) async throws -> LightResponse {
-        guard var light = lights[host] else { throw LightError("There's no demo light at \(host)") }
+        guard var light = lights[host] else { throw URLError(.cannotFindHost) }
         let body = request.body ?? Data()
         let fields = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
         var reply: [String: Any] = [:]

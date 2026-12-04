@@ -31,6 +31,14 @@ struct AppModelTests {
         #expect(model.library.lights.isEmpty)
     }
 
+    @Test func addsNothingOnceCancelled() async throws {
+        let model = AppModel(file: nil, transport: Slow(light: FakeLight()))
+        let adding = Task { try await model.addLight(host: "a") }
+        adding.cancel()
+        await #expect(throws: CancellationError.self) { try await adding.value }
+        #expect(model.library.lights.isEmpty)
+    }
+
     @Test func keepsTheLibraryBetweenLaunches() async throws {
         let model = model
         try await model.addLight(host: "a")
@@ -91,5 +99,15 @@ struct FakeLights: LightTransport {
 struct Unreachable: LightTransport {
     func send(_ request: LightRequest, to host: String) async throws -> LightResponse {
         throw URLError(.timedOut)
+    }
+}
+
+/// Answers after a moment, even once the task that asked has been cancelled.
+struct Slow: LightTransport {
+    let light: FakeLight
+
+    func send(_ request: LightRequest, to host: String) async throws -> LightResponse {
+        try? await Task.sleep(for: .milliseconds(100))
+        return try await light.send(request, to: host)
     }
 }
