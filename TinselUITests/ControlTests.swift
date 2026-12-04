@@ -69,6 +69,39 @@ final class ControlTests: XCTestCase {
         XCTAssert(row.staticTexts["Color · 80%"].waitForExistence(timeout: 5), "The list doesn't show the tree's color.")
     }
 
+    func testShowsAColorFromThePicker() {
+        let app = XCUIApplication.demo()
+        app.staticTexts["Christmas Tree"].tap()
+        XCTAssert(app.staticTexts["Glow · 80%"].waitForExistence(timeout: 5))
+        openPicker(app)
+        let hex = app.textFields.matching(NSPredicate(format: "NOT (identifier BEGINSWITH 'slider')")).firstMatch
+        hex.tap()
+        hex.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "00DDF4\n")
+        XCTAssert(app.staticTexts["Color · 80%"].waitForExistence(timeout: 5), "The tree didn't show the picked color.")
+        XCTAssertEqual(sliderValues(app), ["0", "221", "244"], "The picker didn't take the typed color.")
+        keepScreenshot("tree-picking")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.2)).tap()
+        XCTAssert(app.buttons["Sliders"].waitForNonExistence(timeout: 5), "Tapping outside didn't close the color picker.")
+        for name in ["Warm white", "Cool white", "Red", "Orange", "Green", "Blue", "Purple"] {
+            XCTAssertFalse(app.buttons[name].isSelected, "\(name) is ringed for a picked color.")
+        }
+        keepScreenshot("tree-picked")
+        app.buttons["Red"].tap()
+        XCTAssert(app.buttons["Red"].isSelected)
+        openPicker(app)
+        XCTAssertEqual(sliderValues(app), ["224", "16", "47"], "The picker doesn't open on the tree's color.")
+    }
+
+    private func sliderValues(_ app: XCUIApplication) -> [String?] {
+        ["Red", "Green", "Blue"].map { app.textFields[$0].value as? String }
+    }
+
+    private func openPicker(_ app: XCUIApplication) {
+        app.buttons["Custom color"].tap()
+        XCTAssert(app.buttons["Sliders"].waitForExistence(timeout: 5), "The color picker didn't open.")
+        app.buttons["Sliders"].tap()
+    }
+
     func testShowsALightAndTurnsItsStageWithSidewaysDragsOnly() {
         let app = XCUIApplication.demo()
         app.staticTexts["Window"].tap()

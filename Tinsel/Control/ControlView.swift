@@ -33,7 +33,7 @@ struct ControlView: View {
             }
             .panelRow()
             Section {
-                ColorPresets(target: target)
+                ColorRow(target: target)
             } header: {
                 Text("Color")
             } footer: {
