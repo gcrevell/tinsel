@@ -28,4 +28,19 @@ final class AddLightTests: XCTestCase {
         XCTAssert(app.navigationBars["Lights"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.navigationBars["Add Light"].exists)
     }
+
+    func testAddsTheFirstLightFromTheEmptyPage() throws {
+        let app = XCUIApplication.demo(noLights: true)
+        let bar = app.navigationBars["Lights"]
+        XCTAssert(bar.waitForExistence(timeout: 5))
+        let onPage = try XCTUnwrap(app.buttons.matching(identifier: "Add Light").allElementsBoundByIndex
+            .first { $0.frame.minY > bar.frame.maxY })
+        onPage.tap()
+        let address = app.textFields.firstMatch
+        XCTAssert(address.waitForExistence(timeout: 5))
+        address.typeText("demo-porch\n")
+        XCTAssert(app.staticTexts["Porch"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["Add Light"].exists)
+        XCTAssertFalse(app.staticTexts["No Lights Yet"].exists)
+    }
 }
