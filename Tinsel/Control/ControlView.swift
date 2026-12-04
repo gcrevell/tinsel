@@ -1,0 +1,63 @@
+import SwiftUI
+import TinselKit
+
+/// What a light or group is showing, in 3D, and the controls for it.
+struct ControlView: View {
+    @Environment(AppModel.self) private var model
+    let target: Target
+
+    var body: some View {
+        let state = model.state(of: target)
+        List {
+            Section {
+                stage(state)
+                    .frame(height: 280)
+                    .listRowInsets(EdgeInsets())
+            }
+            .listRowBackground(Color.stage)
+            Section {
+                PowerToggle(target: target) {
+                    Label { Text("Power") } icon: { IconTile(systemImage: "power") }
+                }
+            } footer: {
+                if case .offline(let reason) = state {
+                    Text("Tinsel can't reach it. \(reason)")
+                }
+            }
+            .panelRow()
+        }
+        .themedListBackground()
+        .navigationTitle(model.name(of: target))
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await model.refresh(target) }
+        .task {
+            await model.refresh(target)
+            await model.loadLayouts(target)
+        }
+    }
+
+    @ViewBuilder
+    private func stage(_ state: TargetState) -> some View {
+        if let points = model.points(for: target) {
+            InteractiveStage(points: points, colors: state.isOn ? state.glow(count: points.count) : [])
+                .overlay(alignment: .topLeading) {
+                    StatusLine(state: state)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(.black.opacity(0.5), in: .capsule)
+                        .padding(12)
+                        .environment(\.colorScheme, .dark)
+                }
+        } else if case .offline = state {
+            Image(systemName: "wifi.slash")
+                .font(.largeTitle)
+                .foregroundStyle(.white.opacity(0.3))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityLabel("Offline")
+        } else {
+            ProgressView()
+                .tint(.white)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}

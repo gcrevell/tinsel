@@ -4,7 +4,6 @@ import TinselKit
 struct TargetRow: View {
     @Environment(AppModel.self) private var model
     let target: Target
-    @State private var turningOn: Bool?
 
     var body: some View {
         let state = model.state(of: target)
@@ -22,9 +21,8 @@ struct TargetRow: View {
             }
             .lineLimit(1)
             Spacer(minLength: 8)
-            Toggle(model.name(of: target), isOn: power(state))
+            PowerToggle(target: target) { Text(model.name(of: target)) }
                 .labelsHidden()
-                .disabled(!state.canTurnOnOrOff)
         }
         .padding(.vertical, 4)
     }
@@ -35,18 +33,6 @@ struct TargetRow: View {
         switch target {
         case .group: return "\(members.count) lights · \(leds)"
         case .light(let id): return model.library.group(containing: id).map { "\(leds) · \($0.name)" } ?? leds
-        }
-    }
-
-    private func power(_ state: TargetState) -> Binding<Bool> {
-        Binding {
-            turningOn ?? state.isOn
-        } set: { on in
-            turningOn = on
-            Task {
-                await model.setPower(target, on: on)
-                turningOn = nil
-            }
         }
     }
 }

@@ -9,13 +9,13 @@ struct LightsList: View {
         List {
             if !model.library.groups.isEmpty {
                 Section("Groups") {
-                    ForEach(model.library.groups) { TargetRow(target: .group($0.id)) }
+                    ForEach(model.library.groups) { row(.group($0.id)) }
                 }
                 .panelRow()
             }
             if !model.library.lights.isEmpty {
                 Section("Lights") {
-                    ForEach(model.library.lights) { TargetRow(target: .light($0.id)) }
+                    ForEach(model.library.lights) { row(.light($0.id)) }
                 }
                 .panelRow()
             }
@@ -37,8 +37,13 @@ struct LightsList: View {
         .toolbar {
             Button("Add Light", systemImage: "plus") { addingLight = true }
         }
+        .navigationDestination(for: Target.self) { ControlView(target: $0) }
         .sheet(isPresented: $addingLight) { AddLightSheet() }
         .refreshable { await model.refresh() }
         .task(id: model.library.lights) { await model.loadLayouts() }
+    }
+
+    private func row(_ target: Target) -> some View {
+        NavigationLink(value: target) { TargetRow(target: target) }
     }
 }
