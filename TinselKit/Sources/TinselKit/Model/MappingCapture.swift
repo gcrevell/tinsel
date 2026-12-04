@@ -10,12 +10,11 @@ public protocol MappingCamera: Sendable {
 
 extension AppModel {
     /// Finds each LED of `target` from one side of the tree. It photographs the tree with every LED off, then lights
-    /// each LED on its own in realtime and photographs it. `progress` hears the spots so far, one for each LED
-    /// photographed, which is nil where the photo didn't show it.
+    /// each LED on its own in realtime and photographs it. `progress` hears the side so far after each LED.
     /// The lights go back to what they were playing after, even when the camera fails or the task is canceled.
     /// The camera's guide line is the middle of each photo.
     public func capture(
-        _ target: Target, from side: Side, with camera: any MappingCamera, progress: ([Spot?]) -> Void = { _ in }
+        _ target: Target, from side: Side, with camera: any MappingCamera, progress: (MappingView) -> Void = { _ in }
     ) async throws -> MappingView {
         try await stopLive()
         let group = lightGroup(target)
@@ -30,16 +29,16 @@ extension AppModel {
             try await preview.show(fps: 30, lighting(nil))
             try await Task.sleep(for: camera.settle)
             let dark = try await camera.photo(from: side)
-            var spots: [Spot?] = []
+            var view = MappingView(side: side, center: Double(dark.width) / 2 / Double(dark.height), spots: [])
             for led in 0..<count {
                 try await preview.show(fps: 30, lighting(led))
                 try await Task.sleep(for: camera.settle)
                 let lit = try await camera.photo(from: side)
-                spots.append(await Task.detached { Mapping.spot(lit: lit, dark: dark) }.value)
-                progress(spots)
+                view.spots.append(await Task.detached { Mapping.spot(lit: lit, dark: dark) }.value)
+                progress(view)
             }
             try await preview.stop()
-            return MappingView(side: side, center: Double(dark.width) / 2 / Double(dark.height), spots: spots)
+            return view
         } catch {
             try? await Task { try await preview.stop() }.value
             throw error
