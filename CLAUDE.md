@@ -2,6 +2,9 @@
 
 SwiftUI app that controls Twinkly lights over their local API. See the README for how to build and test a change.
 
+- `Tinsel/` is the app: views and app state.
+- `TinselKit/` is a Swift package with everything that doesn't need UIKit or SwiftUI, so it's tested with `swift test` on the Mac. `Light/` talks to one light's `/xled/v1` API. Its tests use `FakeLight`, an in-memory stand-in for that API; add to it when you add a call.
+
 ## Things that are easy to get wrong
 
 - The project uses a synchronized folder group, so files added under `Tinsel/` are picked up without editing `project.pbxproj`.
