@@ -34,6 +34,26 @@ struct TargetStateTests {
         #expect(status.mode.mode == .color)
     }
 
+    @Test func setsAGroupsBrightnessAndKeepsShowingItOnceOff() async {
+        #expect(model.brightness(of: tree) == nil)
+        await model.refresh()
+        #expect(model.brightness(of: tree) == 80)
+        await model.setBrightness(tree, to: 30)
+        #expect(model.brightness(of: tree) == 30)
+        #expect(model.brightness(of: .light("demo-tree-right")) == 30)
+        await model.setPower(tree, on: false)
+        #expect(model.brightness(of: tree) == 30)
+    }
+
+    @Test func showsTheBrightnessOfTheLightThatsOn() async {
+        await model.refresh()
+        await model.setBrightness(.light("demo-tree-left"), to: 20)
+        await model.setPower(.light("demo-tree-left"), on: false)
+        #expect(model.brightness(of: tree) == 80)
+        model.reach["demo-tree-right"] = .offline("demo-tree-right didn't answer")
+        #expect(model.brightness(of: tree) == nil)
+    }
+
     @Test func namesEachLightThatsOffline() async throws {
         let model = AppModel(file: nil, transport: FakeLights(lights: ["a": FakeLight(), "b": FakeLight()]))
         try await model.addLight(host: "a")

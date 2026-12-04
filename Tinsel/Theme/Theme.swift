@@ -18,6 +18,7 @@ extension Color {
     static let stateSuccess = Color(dark: 0x00DD8B, light: 0x1B7A36)
     static let stateWarning = Color(dark: 0xFCB100, light: 0x8F4F00)
     static let stateInfo = Color(dark: 0x86B1FF, light: 0x2A5FC4)
+    static let synAmber = Color(dark: 0xFFCB36, light: 0x776800)
 
     /// Behind the LEDs in a 3D preview, which stays dark so they glow in light mode too.
     static let stage = Color(hex: 0x08080B)

@@ -20,6 +20,9 @@ struct ControlView: View {
                 PowerToggle(target: target) {
                     Label { Text("Power") } icon: { IconTile(systemImage: "power") }
                 }
+                BrightnessSlider(target: target)
+            } header: {
+                Text("Power & Brightness")
             } footer: {
                 if case .offline(let reason) = state {
                     switch target {

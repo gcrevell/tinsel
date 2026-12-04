@@ -36,6 +36,22 @@ extension AppModel {
         await perform(target) { light in try await light.setMode(on ? modes[light.host] ?? .movie : .off) }
     }
 
+    /// How bright `target` is in percent: the light its state describes, or its first light while they're all off.
+    /// Nil until every light has answered.
+    public func brightness(of target: Target) -> Int? {
+        switch state(of: target) {
+        case .on(let status): status.brightness
+        case .off: members(of: target).lazy.compactMap { light -> Int? in
+            if case .online(let status) = self.reach[light.id] { status.brightness } else { nil }
+        }.first
+        case .unknown, .offline: nil
+        }
+    }
+
+    public func setBrightness(_ target: Target, to percent: Int) async {
+        await perform(target) { try await $0.setBrightness(percent) }
+    }
+
     /// Reads the layout of each light in `target`, or of every light, that Tinsel hasn't read yet.
     public func loadLayouts(_ target: Target? = nil) async {
         let missing = (target.map(members(of:)) ?? library.lights).filter { layouts[$0.id] == nil }.map { ($0.id, connection(to: $0)) }
