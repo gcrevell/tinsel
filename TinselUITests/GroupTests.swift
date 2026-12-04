@@ -1,0 +1,40 @@
+import XCTest
+
+@MainActor
+final class GroupTests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    private func editor(_ app: XCUIApplication) -> XCUIElement {
+        app.collectionViews.containing(.textField, identifier: "Group Name").firstMatch
+    }
+
+    func testMakesAGroupWithALightFromAnother() {
+        let app = XCUIApplication.demo()
+        XCTAssert(app.navigationBars["Lights"].waitForExistence(timeout: 5))
+        add("New Group", in: app)
+        let editor = editor(app)
+        XCTAssert(editor.waitForExistence(timeout: 5))
+        editor.textFields["Group Name"].tap()
+        editor.textFields["Group Name"].typeText("Front")
+        editor.buttons["Window"].tap()
+        XCTAssertFalse(app.buttons["Save"].isEnabled, "A group of one light can be saved.")
+        editor.buttons["Tree Left"].tap()
+        XCTAssert(editor.buttons["Tree Left"].isSelected)
+        XCTAssert(editor.staticTexts["2 lights · 650 LEDs."].exists)
+        keepScreenshot("new-group")
+        app.buttons["Save"].tap()
+        XCTAssert(row("Front", in: app).staticTexts["2 lights · 650 LEDs"].waitForExistence(timeout: 5))
+        XCTAssert(row("Christmas Tree", in: app).staticTexts["1 light · 400 LEDs"].exists)
+        XCTAssert(row("Tree Left", in: app).staticTexts["400 LEDs · Front"].exists)
+        keepScreenshot("lights-with-new-group")
+    }
+
+    func testCantMakeAGroupWithoutTwoLights() {
+        let app = XCUIApplication.demo(noLights: true)
+        XCTAssert(app.navigationBars["Lights"].waitForExistence(timeout: 5))
+        app.navigationBars["Lights"].buttons["Add"].tap()
+        XCTAssertFalse(app.buttons["New Group"].isEnabled)
+    }
+}

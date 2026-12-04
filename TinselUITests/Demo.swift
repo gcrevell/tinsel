@@ -26,6 +26,12 @@ extension XCTestCase {
         }
     }
 
+    /// Picks `item`, like "Add Light" or "New Group", from the Add menu on the lights list.
+    @MainActor func add(_ item: String, in app: XCUIApplication) {
+        app.navigationBars["Lights"].buttons["Add"].tap()
+        app.buttons[item].tap()
+    }
+
     @MainActor func row(_ name: String, in app: XCUIApplication) -> XCUIElement {
         app.cells.containing(.switch, identifier: name).firstMatch
     }

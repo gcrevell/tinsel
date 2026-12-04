@@ -8,11 +8,11 @@ final class AddLightTests: XCTestCase {
 
     func testSaysWhyItCouldntAddALight() {
         let app = XCUIApplication.demo()
-        app.buttons["Add Light"].tap()
+        add("Add Light", in: app)
         let address = app.textFields.firstMatch
         XCTAssert(address.waitForExistence(timeout: 5))
         address.typeText("demo-attic")
-        app.buttons["Add"].tap()
+        app.navigationBars["Add Light"].buttons["Add"].tap()
         let problem = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "No light answered at demo-attic.")).firstMatch
         XCTAssert(problem.waitForExistence(timeout: 5))
         keepScreenshot("add-light-problem")
@@ -20,7 +20,7 @@ final class AddLightTests: XCTestCase {
 
     func testClosesOnceTheLightIsAdded() {
         let app = XCUIApplication.demo()
-        app.buttons["Add Light"].tap()
+        add("Add Light", in: app)
         let address = app.textFields.firstMatch
         XCTAssert(address.waitForExistence(timeout: 5))
         keepScreenshot("add-light")
