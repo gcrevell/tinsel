@@ -42,8 +42,8 @@ final class StudioTests: XCTestCase {
         app.buttons["Around"].tap()
         XCTAssertEqual(direction.label, "Direction, Around")
         let list = app.collectionViews.firstMatch
-        list.swipeUp()
         let width = app.sliders["Band width"]
+        width.scrollIntoView(in: list)
         XCTAssertEqual(width.value as? String, "0.25")
         width.adjust(toNormalizedSliderPosition: 0.9)
         let widened = width.value as? String
@@ -54,7 +54,7 @@ final class StudioTests: XCTestCase {
         XCTAssertEqual(direction.label, "Direction, Up")
         app.buttons["Sweep"].tap()
         XCTAssertEqual(direction.label, "Direction, Around")
-        list.swipeUp()
+        width.scrollIntoView(in: list)
         XCTAssertEqual(width.value as? String, widened)
     }
 
@@ -62,9 +62,9 @@ final class StudioTests: XCTestCase {
         let app = XCUIApplication.demo()
         app.buttons["Studio"].firstMatch.tap()
         app.buttons["Code"].tap()
-        app.collectionViews.firstMatch.swipeUp()
         let source = app.textViews["Function body"]
-        XCTAssert(source.waitForExistence(timeout: 5))
+        source.scrollIntoView(in: app.collectionViews.firstMatch)
+        XCTAssert(source.isHittable)
         source.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 2, dy: 12)).tap()
         source.typeText("return [glow, 0, 0]\n")
         let problem = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'glow'")).firstMatch
@@ -78,7 +78,7 @@ final class StudioTests: XCTestCase {
         app.buttons["Spiral"].tap()
         let list = app.collectionViews.firstMatch
         let budget = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '90 frames, 3% of the free space'")).firstMatch
-        for _ in 0..<5 where !budget.isHittable { list.swipeUp() }
+        budget.scrollIntoView(in: list)
         XCTAssert(budget.isHittable)
         XCTAssertEqual(app.textFields["Name"].value as? String, "Spiral")
         app.steppers.matching(NSPredicate(format: "label BEGINSWITH 'Length'")).buttons["Increment"].tap()
