@@ -7,6 +7,6 @@ let package = Package(
     products: [.library(name: "TinselKit", targets: ["TinselKit"])],
     targets: [
         .target(name: "TinselKit"),
-        .testTarget(name: "TinselKitTests", dependencies: ["TinselKit"]),
+        .testTarget(name: "TinselKitTests", dependencies: ["TinselKit"], exclude: ["Fixtures"]),
     ]
 )
