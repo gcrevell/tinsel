@@ -66,8 +66,12 @@ extension AppModel {
     }
 
     /// Writes each light of `target` its share of `layout`, then reads the layouts back.
+    /// It keeps each light's layout from before in the library first, so it can be restored.
     public func saveLayout(_ layout: MappedLayout, for target: Target) async throws {
-        try await lightGroup(target).setLayout(layout.points)
+        let group = lightGroup(target)
+        let old = Dictionary(uniqueKeysWithValues: zip(members(of: target).map(\.id), try await group.layouts()))
+        change { $0.oldLayouts.merge(old) { $1 } }
+        try await group.setLayout(layout.points)
         for light in members(of: target) { layouts[light.id] = nil }
         await loadLayouts(target)
     }

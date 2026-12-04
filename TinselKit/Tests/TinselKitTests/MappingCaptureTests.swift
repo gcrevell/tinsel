@@ -52,10 +52,11 @@ struct MappingCaptureTests {
     let second = FakeLight()
     let tree = SavedGroup(name: "Tree", lightIDs: ["first", "second"])
     let shown = ShownFrames()
+    let file = LibraryFile(url: FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json"))
 
     func model() async throws -> AppModel {
         let lights = FakeLights(lights: ["first": first, "second": second])
-        let model = AppModel(file: nil, transport: Cancelable(lights: lights), packets: { [shown] in shown })
+        let model = AppModel(file: file, transport: Cancelable(lights: lights), packets: { [shown] in shown })
         try await model.addLight(host: "first")
         try await model.addLight(host: "second")
         try model.save(tree)
@@ -115,16 +116,30 @@ struct MappingCaptureTests {
     @Test func savesEachLightItsShareOfTheMap() async throws {
         let model = try await model()
         await model.loadLayouts()
-        let places = DemoLights.spiral(count: 8, turn: 0)
-        let views = [Side.front, .right].map { side in
-            MappingView(side: side, center: 60.0 / 160, spots: places.map { DemoCamera.spot(of: $0, from: side) })
-        }
+        let old = ["first": await first.layout, "second": await second.layout]
+        let views = spiralViews
         try await model.saveLayout(try await model.layout(from: views, for: .group(tree.id)), for: .group(tree.id))
         let map = try Mapping.layout(from: views, wires: [4, 4])
         #expect(await first.layout == Layout(source: "3d", synthesized: false, coordinates: Array(map[..<4])))
         #expect(await second.layout == Layout(source: "3d", synthesized: false, coordinates: Array(map[4...])))
         #expect(model.layouts["first"] == (await first.layout))
         #expect(model.layouts["second"] == (await second.layout))
+        #expect(model.library.oldLayouts == old)
+        #expect(try file.load().oldLayouts == old)
+    }
+
+    @Test func forgetsTheOldLayoutOfALightItRemoves() async throws {
+        let model = try await model()
+        try await model.saveLayout(try await model.layout(from: spiralViews, for: .group(tree.id)), for: .group(tree.id))
+        model.removeLight("first")
+        #expect(model.library.oldLayouts.keys.sorted() == ["second"])
+    }
+
+    /// The tree's 8 LEDs in a spiral, seen from the front and the right.
+    var spiralViews: [MappingView] {
+        [Side.front, .right].map { side in
+            MappingView(side: side, center: 60.0 / 160, spots: DemoLights.spiral(count: 8, turn: 0).map { DemoCamera.spot(of: $0, from: side) })
+        }
     }
 }
 
