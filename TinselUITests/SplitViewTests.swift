@@ -42,6 +42,9 @@ final class SplitViewTests: XCTestCase {
         app.navigationBars["Lights"].buttons["Hide Sidebar"].tap()
         XCTAssert(app.staticTexts["Choose a Light"].waitForExistence(timeout: 5))
         keepScreenshot("ipad-list-closed")
+        app.buttons["Show Sidebar"].tap()
+        XCTAssert(app.navigationBars["Lights"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Choose a Light"].exists, "The list covers the message once it's reopened.")
     }
 
     func testSaysToChooseALightWhenOpenedInLandscape() throws {
