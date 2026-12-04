@@ -65,14 +65,35 @@ extension AppModel {
         }.value
     }
 
-    /// Writes each light of `target` its share of `layout`, then reads the layouts back.
-    /// It keeps each light's layout from before in the library first, so it can be restored.
+    /// Writes each light of `target` its share of `layout`. It keeps each light's layout from before, so it can be restored.
     public func saveLayout(_ layout: MappedLayout, for target: Target) async throws {
+        try await replaceLayouts(of: target) { try await $0.setLayout(layout.points) }
+    }
+
+    /// Whether every light of `target` has a layout from before it was last mapped.
+    public func hasOldLayout(_ target: Target) -> Bool {
+        let members = members(of: target)
+        return !members.isEmpty && members.allSatisfy { library.oldLayouts[$0.id] != nil }
+    }
+
+    /// Writes each light of `target` back its layout from before it was last mapped. It keeps the layout it replaces
+    /// in its place, so restoring again undoes it.
+    public func restoreOldLayout(for target: Target) async throws {
+        guard hasOldLayout(target) else {
+            throw LightError("\(name(of: target)) has no layout from before it was mapped. Map it again instead.")
+        }
+        let old = members(of: target).compactMap { library.oldLayouts[$0.id] }
+        try await replaceLayouts(of: target) { try await $0.restore(old) }
+    }
+
+    /// Keeps each light's layout in the library, writes the new ones with `write`, then reads them back.
+    private func replaceLayouts(of target: Target, with write: (LightGroup) async throws -> Void) async throws {
         let group = lightGroup(target)
-        let old = Dictionary(uniqueKeysWithValues: zip(members(of: target).map(\.id), try await group.layouts()))
+        let ids = members(of: target).map(\.id)
+        let old = Dictionary(uniqueKeysWithValues: zip(ids, try await group.layouts()))
         change { $0.oldLayouts.merge(old) { $1 } }
-        try await group.setLayout(layout.points)
-        for light in members(of: target) { layouts[light.id] = nil }
+        try await write(group)
+        for id in ids { layouts[id] = nil }
         await loadLayouts(target)
     }
 }

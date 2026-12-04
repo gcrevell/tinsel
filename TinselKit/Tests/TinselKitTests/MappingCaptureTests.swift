@@ -135,6 +135,29 @@ struct MappingCaptureTests {
         #expect(model.library.oldLayouts.keys.sorted() == ["second"])
     }
 
+    @Test func restoresTheOldLayoutAndKeepsTheMapToRestoreAgain() async throws {
+        let model = try await model()
+        let target = Target.group(tree.id)
+        #expect(!model.hasOldLayout(target))
+        let old = [await first.layout, await second.layout]
+        try await model.saveLayout(try await model.layout(from: spiralViews, for: target), for: target)
+        let mapped = [await first.layout, await second.layout]
+        #expect(model.hasOldLayout(target))
+        try await model.restoreOldLayout(for: target)
+        #expect([await first.layout, await second.layout].map(\.coordinates) == old.map(\.coordinates))
+        #expect(model.layouts["first"]?.coordinates == old[0].coordinates)
+        #expect(model.library.oldLayouts == ["first": mapped[0], "second": mapped[1]])
+        try await model.restoreOldLayout(for: target)
+        #expect([await first.layout, await second.layout] == mapped)
+    }
+
+    @Test func restoresNothingWhenALightWasNeverMapped() async throws {
+        let model = try await model()
+        let before = await first.layout
+        await #expect(throws: LightError.self) { try await model.restoreOldLayout(for: .group(tree.id)) }
+        #expect(await first.layout == before)
+    }
+
     /// The tree's 8 LEDs in a spiral, seen from the front and the right.
     var spiralViews: [MappingView] {
         [Side.front, .right].map { side in

@@ -70,10 +70,20 @@ final class MapTests: XCTestCase {
         app.buttons["Done"].tap()
         XCTAssert(app.navigationBars["Review Map"].waitForExistence(timeout: 10))
         XCTAssert(app.staticTexts["Side 2"].exists)
+        XCTAssert(app.staticTexts["Porch keeps its old layout too, so you can restore it from Map if this one looks wrong."].exists)
         app.buttons["Save to Lights"].tap()
         XCTAssert(app.navigationBars["Map"].waitForExistence(timeout: 5))
-        XCTAssert(row(app, "Porch", saying: "Mapped in 3D").waitForExistence(timeout: 5))
+        let mapped = row(app, "Porch", saying: "Mapped in 3D")
+        XCTAssert(mapped.waitForExistence(timeout: 5))
         keepScreenshot("map-saved")
+        mapped.tap()
+        XCTAssert(app.navigationBars["Map Porch"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        XCTAssert(app.buttons["Restore Old Layout"].waitForExistence(timeout: 2))
+        keepScreenshot("map-restore")
+        app.buttons["Restore Old Layout"].tap()
+        XCTAssert(app.navigationBars["Map"].waitForExistence(timeout: 5))
+        XCTAssert(row(app, "Porch", saying: "Not mapped").waitForExistence(timeout: 5))
     }
 
     func testCancelsMapping() {
