@@ -22,6 +22,33 @@ struct ChoiceTests {
         #expect(status.effectID == 2)
     }
 
+    @Test func forgetsAChoiceForALightOrGroupThatsRemoved() async throws {
+        let model = AppModel(file: nil, transport: Slow(light: fake))
+        try await model.addLight(host: "fake")
+        try await model.addLight(host: "other")
+        let group = SavedGroup(name: "Tree", lightIDs: ["fake", "other"])
+        try model.save(group)
+        model.choose(.color(red), for: .group(group.id))
+        model.choose(.effect(2), for: light)
+        model.removeGroup(group.id)
+        model.removeLight("fake")
+        #expect(model.choosing.isEmpty)
+        #expect(model.sending.isEmpty)
+    }
+
+    @Test func forgetsAChoiceForAGroupWhoseLightsAllMoveToAnother() async throws {
+        let model = AppModel(file: nil, transport: Slow(light: fake))
+        try await model.addLight(host: "fake")
+        try await model.addLight(host: "other")
+        let tree = SavedGroup(name: "Tree", lightIDs: ["fake", "other"])
+        try model.save(tree)
+        model.choose(.color(red), for: .group(tree.id))
+        try model.save(SavedGroup(name: "Front", lightIDs: ["other", "fake"]))
+        #expect(model.library.group(tree.id) == nil)
+        #expect(model.choosing.isEmpty)
+        #expect(model.sending.isEmpty)
+    }
+
     @Test func sendsOnlyTheLastOfChoicesMadeTogether() async throws {
         let model = AppModel(file: nil, transport: fake)
         try await model.addLight(host: "fake")
