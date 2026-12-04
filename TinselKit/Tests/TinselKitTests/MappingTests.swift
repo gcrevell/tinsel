@@ -30,6 +30,23 @@ struct MappingTests {
         #expect(layout[250..<255].allSatisfy { $0 == layout[255] })
     }
 
+    @Test func treatsSpotsFarFromBothNeighboursAsNotFound() throws {
+        var strays = [Side.front, .right].map { photo(of: tree, from: $0, distance: 4, lift: 0, miss: 0, hideFarSide: true) }
+        var missing = strays
+        for (n, i) in [0, 37, 120, 249, 250, 399].enumerated() {
+            strays[n % 2].spots[i] = Spot(x: 0.02, y: 0.98, strength: 3)
+            missing[n % 2].spots[i] = nil
+        }
+        #expect(try Mapping.layout(from: strays, wires: wires) == Mapping.layout(from: missing, wires: wires))
+    }
+
+    @Test func keepsEverySpotOnTheWire() {
+        for side in Side.allCases {
+            let view = photo(of: tree, from: side, distance: 4, lift: 0, miss: 0, hideFarSide: true)
+            #expect(Mapping.droppingStrays(from: view, wires: wires).spots == view.spots)
+        }
+    }
+
     @Test func needsTwoSides() {
         let views = [photo(of: tree, from: .front, distance: 4, lift: 0, miss: 0, hideFarSide: false)]
         #expect(throws: LightError("Map at least two sides of the tree")) {
