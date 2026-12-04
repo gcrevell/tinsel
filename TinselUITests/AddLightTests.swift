@@ -1,0 +1,31 @@
+import XCTest
+
+@MainActor
+final class AddLightTests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    func testSaysWhyItCouldntAddALight() {
+        let app = XCUIApplication.demo()
+        app.buttons["Add Light"].tap()
+        let address = app.textFields.firstMatch
+        XCTAssert(address.waitForExistence(timeout: 5))
+        address.typeText("demo-attic")
+        app.buttons["Add"].tap()
+        let problem = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "No light answered at demo-attic.")).firstMatch
+        XCTAssert(problem.waitForExistence(timeout: 5))
+        keepScreenshot("add-light-problem")
+    }
+
+    func testClosesOnceTheLightIsAdded() {
+        let app = XCUIApplication.demo()
+        app.buttons["Add Light"].tap()
+        let address = app.textFields.firstMatch
+        XCTAssert(address.waitForExistence(timeout: 5))
+        keepScreenshot("add-light")
+        address.typeText("demo-porch\n")
+        XCTAssert(app.navigationBars["Lights"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["Add Light"].exists)
+    }
+}
