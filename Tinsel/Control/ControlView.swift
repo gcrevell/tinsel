@@ -22,7 +22,10 @@ struct ControlView: View {
                 }
             } footer: {
                 if case .offline(let reason) = state {
-                    Text("Tinsel can't reach it. \(reason)")
+                    switch target {
+                    case .light: Text("Tinsel can't reach this light. \(reason)")
+                    case .group: Text("Tinsel can't reach all of this group's lights.\n\(reason)")
+                    }
                 }
             }
             .panelRow()
