@@ -32,6 +32,14 @@ struct ControlView: View {
                 }
             }
             .panelRow()
+            Section {
+                ColourPresets(target: target)
+            } header: {
+                Text("Colour")
+            } footer: {
+                Text("Every LED shows the same colour.")
+            }
+            .panelRow()
         }
         .themedListBackground()
         .navigationTitle(model.name(of: target))

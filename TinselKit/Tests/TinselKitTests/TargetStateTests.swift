@@ -54,6 +54,29 @@ struct TargetStateTests {
         #expect(model.brightness(of: tree) == nil)
     }
 
+    @Test func showsAColourOnEveryLightAndTurnsBackOnToIt() async {
+        let red = RGB(red: 224, green: 16, blue: 47)
+        await model.refresh()
+        await model.setPower(tree, on: false)
+        await model.setColor(tree, to: red)
+        for light in [Target.light("demo-tree-left"), .light("demo-tree-right")] {
+            guard case .on(let status) = model.state(of: light) else {
+                Issue.record("\(light) is \(model.state(of: light))")
+                return
+            }
+            #expect(status.mode.mode == .color)
+            #expect(status.color == red)
+        }
+        await model.setPower(tree, on: false)
+        await model.setPower(tree, on: true)
+        guard case .on(let status) = model.state(of: tree) else {
+            Issue.record("The tree is \(model.state(of: tree))")
+            return
+        }
+        #expect(status.color == red)
+        #expect(status.summary == "Colour")
+    }
+
     @Test func namesEachLightThatsOffline() async throws {
         let model = AppModel(file: nil, transport: FakeLights(lights: ["a": FakeLight(), "b": FakeLight()]))
         try await model.addLight(host: "a")
