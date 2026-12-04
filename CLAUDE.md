@@ -8,6 +8,7 @@ SwiftUI app that controls Twinkly lights over their local API. See the README fo
 ## Things that are easy to get wrong
 
 - The project uses a synchronized folder group, so files added under `Tinsel/` are picked up without editing `project.pbxproj`.
+- The app's permission prompts are `INFOPLIST_KEY_*` build settings. `Tinsel/Info.plist` holds only what those can't set (App Transport Security), and is left out of the synchronized group so it isn't copied as a resource.
 - This repo is public. Keep light addresses, network names, layouts from a real tree, team IDs and personal domains out of it.
 - The app is named Tinsel, not after Twinkly, which is a trademark. Name Twinkly only to say which lights it works with.
 - Signing in to a light ends any other session on it, Home Assistant's included. `Light` signs in only when a call needs a token, and signs in again once after a 401.
