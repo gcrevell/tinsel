@@ -23,4 +23,12 @@ struct LayoutTests {
         }
         #expect(await fake.layout == before)
     }
+
+    @Test func writesBackALayoutAsItWas() async throws {
+        let light = light
+        let old = Layout(source: "2d", synthesized: true, coordinates: points.map { .init(x: $0.x, y: $0.y, z: 0) })
+        try await light.setLayout(points, ledCount: 4)
+        try await light.setLayout(old, ledCount: 4)
+        #expect(try await light.layout() == old)
+    }
 }

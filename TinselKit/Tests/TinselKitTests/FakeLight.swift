@@ -133,7 +133,6 @@ actor FakeLight: LightTransport {
             pendingMovie = nil
             return [:]
         case ("POST", "led/layout/full"):
-            #expect(body["source"] as? String == "3d" && body["synthesized"] as? Bool == false)
             layout = try JSONDecoder().decode(Layout.self, from: try #require(request.body))
             return ["parsed_coordinates": layout.coordinates.count]
         case ("GET", "led/layout/full"):

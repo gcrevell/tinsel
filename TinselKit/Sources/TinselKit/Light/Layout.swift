@@ -26,10 +26,16 @@ public struct Layout: Codable, Sendable, Equatable {
 extension Light {
     /// Replaces where the light thinks each LED is: x and z from -1 to 1, y from 0 at the floor to 1 at the top.
     public func setLayout(_ coordinates: [Layout.Point], ledCount: Int) async throws {
-        guard coordinates.count == ledCount else {
-            throw LightError("\(host) has \(ledCount) LEDs, so its layout needs \(ledCount) points, not \(coordinates.count)")
+        try await setLayout(Layout(source: "3d", synthesized: false, coordinates: coordinates), ledCount: ledCount)
+    }
+
+    /// Writes `layout` as it is, such as a copy kept from before the light was mapped.
+    public func setLayout(_ layout: Layout, ledCount: Int) async throws {
+        let count = layout.coordinates.count
+        guard count == ledCount else {
+            throw LightError("\(host) has \(ledCount) LEDs, so its layout needs \(ledCount) points, not \(count)")
         }
-        let layout = NewLayout(coordinates: coordinates)
+        let layout = NewLayout(source: layout.source, synthesized: layout.synthesized ?? false, coordinates: layout.coordinates)
         let reply: LayoutReply = try await call("POST", "led/layout/full", json: layout)
         guard reply.parsedCoordinates == ledCount else {
             throw LightError("\(host) read \(reply.parsedCoordinates) of the layout's \(ledCount) points")
@@ -38,8 +44,8 @@ extension Light {
 }
 
 private struct NewLayout: Encodable {
-    var source = "3d"
-    var synthesized = false
+    var source: String
+    var synthesized: Bool
     var aspectXY = 0
     var aspectXZ = 0
     var coordinates: [Layout.Point]
