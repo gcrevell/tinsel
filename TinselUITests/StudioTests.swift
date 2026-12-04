@@ -50,6 +50,23 @@ final class StudioTests: XCTestCase {
         XCTAssert(pause.exists)
     }
 
+    func testSpinsTheStageWhilePaused() {
+        let app = XCUIApplication.demo()
+        app.buttons["Studio"].firstMatch.tap()
+        let stage = app.otherElements["3D preview of every LED. Drag sideways to turn it."]
+        XCTAssert(stage.waitForExistence(timeout: 5))
+        app.buttons["Pause"].tap()
+        let still = stage.screenshot().pngRepresentation
+        _ = XCTWaiter.wait(for: [XCTestExpectation(description: "Half a second passes")], timeout: 0.5)
+        XCTAssertEqual(stage.screenshot().pngRepresentation, still, "The paused stage moved.")
+        let spin = app.switches["Spin"]
+        spin.tap()
+        XCTAssertEqual(spin.value as? String, "1")
+        _ = XCTWaiter.wait(for: [XCTestExpectation(description: "Half a second passes")], timeout: 0.5)
+        XCTAssertNotEqual(stage.screenshot().pngRepresentation, still, "The stage didn't spin.")
+        keepScreenshot("studio-spin")
+    }
+
     func testKeepsEachEffectsSettings() {
         let app = XCUIApplication.demo()
         app.buttons["Studio"].firstMatch.tap()
