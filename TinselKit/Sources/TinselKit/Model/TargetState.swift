@@ -52,6 +52,11 @@ extension AppModel {
         await perform(target) { try await $0.setBrightness(percent) }
     }
 
+    /// Turns every light in `target` on, if it's off, showing `color` on every LED.
+    public func setColor(_ target: Target, to color: RGB) async {
+        await perform(target) { try await $0.showColor(color) }
+    }
+
     /// Reads the layout of each light in `target`, or of every light, that Tinsel hasn't read yet.
     public func loadLayouts(_ target: Target? = nil) async {
         let missing = (target.map(members(of:)) ?? library.lights).filter { layouts[$0.id] == nil }.map { ($0.id, connection(to: $0)) }

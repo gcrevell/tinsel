@@ -44,6 +44,31 @@ final class ControlTests: XCTestCase {
         XCTAssert(row.staticTexts["Glow · \(level)"].waitForExistence(timeout: 5), "The list doesn't show the tree at \(level).")
     }
 
+    func testShowsAColorOnAGroupAndTurnsBackOnToIt() {
+        let app = XCUIApplication.demo()
+        app.staticTexts["Christmas Tree"].tap()
+        XCTAssert(app.staticTexts["Glow · 80%"].waitForExistence(timeout: 5))
+        let red = app.buttons["Red"], purple = app.buttons["Purple"]
+        XCTAssertFalse(red.isSelected)
+        red.tap()
+        XCTAssert(app.staticTexts["Color · 80%"].waitForExistence(timeout: 5), "The tree didn't show a color.")
+        XCTAssert(red.isSelected, "Red isn't ringed.")
+        purple.tap()
+        XCTAssert(purple.isSelected, "Purple isn't ringed as soon as it's tapped.")
+        XCTAssertFalse(red.isSelected)
+        keepScreenshot("tree-purple")
+        let power = app.switches["Power"]
+        power.switches.firstMatch.tap()
+        XCTAssert(app.staticTexts["Color · 80%"].waitForNonExistence(timeout: 5), "The tree didn't turn off.")
+        XCTAssertFalse(purple.isSelected, "Purple is still ringed while the tree's off.")
+        power.switches.firstMatch.tap()
+        XCTAssert(app.staticTexts["Color · 80%"].waitForExistence(timeout: 5), "The tree didn't turn back on to its color.")
+        XCTAssert(purple.isSelected)
+        showLightsList(app)
+        let row = app.cells.containing(.switch, identifier: "Christmas Tree")
+        XCTAssert(row.staticTexts["Color · 80%"].waitForExistence(timeout: 5), "The list doesn't show the tree's color.")
+    }
+
     func testShowsALightAndTurnsItsStageWithSidewaysDragsOnly() {
         let app = XCUIApplication.demo()
         app.staticTexts["Window"].tap()

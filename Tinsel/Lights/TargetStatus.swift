@@ -56,9 +56,14 @@ extension TargetState {
 
     private var glow: [UInt8] {
         guard case .on(let status) = self else { return [90, 90, 100] }
-        let rgb = status.mode.mode == .color ? status.color : .warmWhite
+        let rgb = color ?? .warmWhite
         let level = 0.35 + 0.65 * Double(status.brightness) / 100
         return [rgb.red, rgb.green, rgb.blue].map { UInt8(Double(min(max($0, 0), 255)) * level) }
+    }
+
+    /// The color every LED's showing, or nil while the target's off or playing something else.
+    var color: RGB? {
+        if case .on(let status) = self, status.mode.mode == .color { status.color } else { nil }
     }
 }
 
