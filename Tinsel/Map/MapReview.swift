@@ -36,6 +36,10 @@ struct MapReview: View {
                     List {
                         Section { summary }
                             .panelRow()
+                        Section("Found on Each Side") {
+                            ForEach(views.indices, id: \.self) { row(views[$0], number: $0 + 1) }
+                        }
+                        .panelRow()
                         Section {
                             Button(saving ? "Saving…" : "Save to Lights", systemImage: "square.and.arrow.down") { saving = true }
                                 .buttonStyle(PrimaryButtonStyle())
@@ -85,9 +89,30 @@ struct MapReview: View {
         .padding(.vertical, 4)
     }
 
-    /// Each LED lit, and gray where no side saw it.
+    private func row(_ view: MappingView, number: Int) -> some View {
+        let found = view.spots.count { $0 != nil }
+        return HStack(spacing: 12) {
+            Circle()
+                .fill(view.side.color)
+                .frame(width: 10, height: 10)
+            Text("Side \(number)")
+            Spacer()
+            ProgressView(value: Double(found), total: Double(max(view.spots.count, 1)))
+                .tint(view.side.color)
+                .frame(width: 90)
+            Text("\(found) found")
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(Color.textSecondary)
+                .frame(minWidth: 78, alignment: .trailing)
+        }
+    }
+
+    /// Each LED in the color of the side that saw it most clearly, or gray where none did.
     private var colors: [UInt8] {
-        layout.seenFrom.flatMap { $0 == nil ? [0x5E, 0x5E, 0x68] : [0xFF, 0xD9, 0xA8] }
+        layout.seenFrom.flatMap { side -> [UInt8] in
+            let (hex, scale) = side.map { ($0.glow, 0.85) } ?? (0x5E5E68, 1)
+            return [hex >> 16, hex >> 8, hex].map { UInt8(Double($0 & 0xFF) * scale) }
+        }
     }
 
     private func save() async {
@@ -97,6 +122,27 @@ struct MapReview: View {
             close()
         } catch {
             (failure, saving) = (error.localizedDescription, false)
+        }
+    }
+}
+
+extension Side {
+    /// The side's color in a review: `glow` on the stage, and `color` in the list.
+    var glow: UInt32 {
+        switch self {
+        case .front: 0x00DDF4
+        case .right: 0xFF59E4
+        case .back: 0xC3FF90
+        case .left: 0xFFCB36
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .front: .synCyan
+        case .right: .synMagenta
+        case .back: .synLime
+        case .left: .synAmber
         }
     }
 }
