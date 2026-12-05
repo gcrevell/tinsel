@@ -103,6 +103,15 @@ struct MappingCaptureTests {
         #expect(await second.mode == "movie")
     }
 
+    @Test func stopsWhenThePhotosTurnPartwayThroughASide() async throws {
+        let model = try await model()
+        await #expect(throws: LightError("The camera turned partway through the side. Hold it the same way, then try again.")) {
+            try await model.capture(.group(tree.id), from: .front, with: TurningCamera())
+        }
+        #expect(await first.mode == "movie")
+        #expect(await second.mode == "movie")
+    }
+
     @Test func savesEachLightItsShareOfTheMap() async throws {
         let model = try await model()
         await model.loadLayouts()
@@ -126,6 +135,17 @@ struct MappingCaptureTests {
             try await model.saveMap(from: [view], for: .group(tree.id))
         }
         #expect(await first.layout == before)
+    }
+}
+
+/// Takes its first photo the long way up, and the rest across.
+final class TurningCamera: MappingCamera {
+    let taken = Mutex(0)
+    let settle = Duration.zero
+
+    func photo(from side: Side) async throws -> LumaImage {
+        let first = taken.withLock { $0 += 1; return $0 == 1 }
+        return LumaImage(width: first ? 2 : 4, height: first ? 4 : 2, pixels: Array(repeating: 10, count: 8))
     }
 }
 
