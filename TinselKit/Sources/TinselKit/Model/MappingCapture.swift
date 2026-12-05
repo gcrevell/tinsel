@@ -65,9 +65,12 @@ extension AppModel {
         }.value
     }
 
-    /// Writes each light of `target` its share of `layout`. It keeps each light's layout from before, so it can be restored.
+    /// Writes each light of `target` its share of `layout`. It keeps each light's layout from before first, so it can be restored.
     public func saveLayout(_ layout: MappedLayout, for target: Target) async throws {
-        try await replaceLayouts(of: target) { try await $0.setLayout(layout.points) }
+        let group = lightGroup(target)
+        keepLayouts(try await group.layouts(), of: target)
+        try await group.setLayout(layout.points)
+        await reloadLayouts(target)
     }
 
     /// Whether every light of `target` has a layout from before it was last mapped.
@@ -76,24 +79,26 @@ extension AppModel {
         return !members.isEmpty && members.allSatisfy { library.oldLayouts[$0.id] != nil }
     }
 
-    /// Writes each light of `target` back its layout from before it was last mapped. It keeps the layout it replaces
-    /// in its place, so restoring again undoes it.
+    /// Writes each light of `target` back its layout from before it was last mapped. Once they're written, it keeps
+    /// the layouts they replaced in their place, so restoring again undoes it and a failed restore can be tried again.
     public func restoreOldLayout(for target: Target) async throws {
         guard hasOldLayout(target) else {
             throw LightError("\(name(of: target)) has no layout from before it was mapped. Map it again instead.")
         }
-        let old = members(of: target).compactMap { library.oldLayouts[$0.id] }
-        try await replaceLayouts(of: target) { try await $0.restore(old) }
+        let group = lightGroup(target)
+        let replaced = try await group.layouts()
+        try await group.restore(members(of: target).compactMap { library.oldLayouts[$0.id] })
+        keepLayouts(replaced, of: target)
+        await reloadLayouts(target)
     }
 
-    /// Keeps each light's layout in the library, writes the new ones with `write`, then reads them back.
-    private func replaceLayouts(of target: Target, with write: (LightGroup) async throws -> Void) async throws {
-        let group = lightGroup(target)
+    private func keepLayouts(_ old: [Layout], of target: Target) {
         let ids = members(of: target).map(\.id)
-        let old = Dictionary(uniqueKeysWithValues: zip(ids, try await group.layouts()))
-        change { $0.oldLayouts.merge(old) { $1 } }
-        try await write(group)
-        for id in ids { layouts[id] = nil }
+        change { $0.oldLayouts.merge(zip(ids, old)) { $1 } }
+    }
+
+    private func reloadLayouts(_ target: Target) async {
+        for light in members(of: target) { layouts[light.id] = nil }
         await loadLayouts(target)
     }
 }

@@ -151,6 +151,20 @@ struct MappingCaptureTests {
         #expect([await first.layout, await second.layout] == mapped)
     }
 
+    @Test func keepsTheOldLayoutWhenRestoringFails() async throws {
+        let model = try await model()
+        let target = Target.group(tree.id)
+        let old = [await first.layout, await second.layout]
+        try await model.saveLayout(try await model.layout(from: spiralViews, for: target), for: target)
+        let kept = model.library.oldLayouts
+        await second.answer("POST led/layout/full", status: 500)
+        await #expect(throws: (any Error).self) { try await model.restoreOldLayout(for: target) }
+        #expect(model.library.oldLayouts == kept)
+        await second.answer("POST led/layout/full", status: nil)
+        try await model.restoreOldLayout(for: target)
+        #expect([await first.layout, await second.layout].map(\.coordinates) == old.map(\.coordinates))
+    }
+
     @Test func restoresNothingWhenALightWasNeverMapped() async throws {
         let model = try await model()
         let before = await first.layout
