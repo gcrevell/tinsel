@@ -110,7 +110,7 @@ struct CaptureView: View {
             ProgressView(value: Double(done), total: Double(max(total, 1)))
                 .tint(Color.accentPrimary)
             if let current, failure == nil {
-                status(lighting: current.spots.count, of: total)
+                status(lighting: pausedAt == nil ? current.spots.count : max(current.spots.count - 1, 0), of: total)
             }
             if let failure {
                 Label(failure, systemImage: "exclamationmark.triangle.fill")
