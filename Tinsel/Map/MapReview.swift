@@ -8,6 +8,8 @@ struct MapReview: View {
     let views: [MappingView]
     let layout: MappedLayout
     let close: () -> Void
+    /// Maps the side at an index again, or every side when it's nil.
+    let retake: (Int?) -> Void
     @State private var saving = false
     @State private var failure: String?
 
@@ -37,7 +39,7 @@ struct MapReview: View {
                         Section { summary }
                             .panelRow()
                         Section("Found on Each Side") {
-                            ForEach(views.indices, id: \.self) { row(views[$0], number: $0 + 1) }
+                            ForEach(views.indices, id: \.self, content: row)
                         }
                         .panelRow()
                         Section {
@@ -67,6 +69,10 @@ struct MapReview: View {
                     Button("Discard", systemImage: "xmark", action: close)
                         .disabled(saving)
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Retake", systemImage: "camera") { retake(nil) }
+                        .disabled(saving)
+                }
             }
         }
         .task(id: saving) { if saving { await save() } }
@@ -89,13 +95,14 @@ struct MapReview: View {
         .padding(.vertical, 4)
     }
 
-    private func row(_ view: MappingView, number: Int) -> some View {
+    private func row(_ index: Int) -> some View {
+        let view = views[index]
         let found = view.spots.count { $0 != nil }
         return HStack(spacing: 12) {
             Circle()
                 .fill(view.side.color)
                 .frame(width: 10, height: 10)
-            Text("Side \(number)")
+            Text("Side \(index + 1)")
             Spacer()
             ProgressView(value: Double(found), total: Double(max(view.spots.count, 1)))
                 .tint(view.side.color)
@@ -104,6 +111,13 @@ struct MapReview: View {
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(Color.textSecondary)
                 .frame(minWidth: 78, alignment: .trailing)
+            Menu {
+                Button("Retake Side \(index + 1)", systemImage: "camera") { retake(index) }
+            } label: {
+                Image(systemName: "ellipsis").frame(width: 24, height: 24)
+            }
+            .accessibilityLabel("Options for Side \(index + 1)")
+            .disabled(saving)
         }
     }
 
