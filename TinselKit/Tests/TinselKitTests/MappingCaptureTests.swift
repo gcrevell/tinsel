@@ -81,6 +81,18 @@ struct MappingCaptureTests {
         #expect(await second.mode == "movie")
     }
 
+    @Test func waitsForProgressBeforeTheNextLED() async throws {
+        let model = try await model()
+        let camera = GridCamera(shown: shown, hosts: ["first", "second"])
+        var photosWhileWaiting: [Int] = []
+        _ = try await model.capture(.group(tree.id), from: .front, with: camera) { _ in
+            let before = camera.taken.withLock { $0 }
+            try? await Task.sleep(for: .milliseconds(20))
+            photosWhileWaiting.append(camera.taken.withLock { $0 } - before)
+        }
+        #expect(photosWhileWaiting == Array(repeating: 0, count: 8))
+    }
+
     @Test func putsTheLightsBackWhenTheCameraFails() async throws {
         let model = try await model()
         let camera = GridCamera(shown: shown, hosts: ["first", "second"], failingOn: 3)
