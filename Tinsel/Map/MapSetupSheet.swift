@@ -8,6 +8,8 @@ struct MapSetupSheet: View {
     let target: Target
     @State private var sides = 4
     @State private var capture: Capture?
+    @State private var restoring = false
+    @State private var failure: String?
 
     var body: some View {
         NavigationStack {
@@ -46,7 +48,21 @@ struct MapSetupSheet: View {
                             .listRowBackground(Color.clear)
                     }
                 }
+                if model.hasOldLayout(target) {
+                    Section {
+                        Button(restoring ? "Restoring…" : "Restore Old Layout", systemImage: "clock.arrow.circlepath") { restoring = true }
+                            .disabled(restoring)
+                    } footer: {
+                        if let failure {
+                            Label(failure, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.stateWarning)
+                        } else {
+                            Text("Puts back the layout from before the last map. Restore again to undo it.")
+                        }
+                    }
+                    .panelRow()
+                }
             }
+            .task(id: restoring) { if restoring { await restore() } }
             .fullScreenCover(item: $capture) { capture in
                 CaptureView(target: target, sides: sides == 4 ? Side.allCases : [.front, .right], camera: capture.camera) { dismiss() }
             }
@@ -65,6 +81,16 @@ struct MapSetupSheet: View {
     private func openCamera() {
         let camera: any MappingCamera = if let demo = model.demoCamera(for: target) { demo } else { PhoneCamera() }
         capture = Capture(camera: camera)
+    }
+
+    private func restore() async {
+        failure = nil
+        do {
+            try await model.restoreOldLayout(for: target)
+            dismiss()
+        } catch {
+            (failure, restoring) = (error.localizedDescription, false)
+        }
     }
 
     /// The camera a capture view maps with, made once when it opens.
