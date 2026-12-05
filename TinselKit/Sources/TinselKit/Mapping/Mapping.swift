@@ -75,6 +75,15 @@ public enum Mapping {
         }
     }
 
+    /// The side that saw each LED most clearly, leaving out strays as `layout` does, or nil where no side saw it.
+    public static func clearestSides(of views: [MappingView], wires: [Int]) -> [Side?] {
+        let views = views.map { droppingStrays(from: $0, wires: wires) }
+        return (0..<wires.reduce(0, +)).map { led in
+            views.compactMap { view in view.spots[led].map { (side: view.side, strength: $0.strength) } }
+                .max { $0.strength < $1.strength }?.side
+        }
+    }
+
     /// The scale and offset that best line this view's heights up with those found from earlier views.
     private static func heightFit(of view: MappingView, to earlier: [Double?]) throws -> (Double, Double) {
         guard earlier.contains(where: { $0 != nil }) else { return (1, 0) }
