@@ -26,3 +26,6 @@ Secrets.xcconfig
 *.provisionprofile
 *.xcresult
 /shots/
+
+# Local settings for scripts/testflight
+.env
