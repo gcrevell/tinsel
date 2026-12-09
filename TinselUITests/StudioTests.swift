@@ -86,6 +86,22 @@ final class StudioTests: XCTestCase {
         keepScreenshot("studio-movie")
     }
 
+    func testUploadsTheMovieAndPlaysIt() {
+        let app = XCUIApplication.demo()
+        app.buttons["Studio"].firstMatch.tap()
+        app.buttons["Spiral"].tap()
+        let upload = app.buttons["Upload to Lights"]
+        let list = app.collectionViews.firstMatch
+        upload.scrollIntoView(in: list)
+        upload.tap()
+        let playing = app.staticTexts["“Spiral” is playing on Christmas Tree, and keeps playing after you close Tinsel."]
+        XCTAssert(playing.waitForExistence(timeout: 15), "The upload didn't finish.")
+        keepScreenshot("studio-upload")
+        app.buttons["Lights"].firstMatch.tap()
+        app.staticTexts["Christmas Tree"].tap()
+        XCTAssert(app.staticTexts["Spiral · 80%"].waitForExistence(timeout: 5), "The tree isn't playing Spiral.")
+    }
+
     func testAsksForALightFirst() {
         let app = XCUIApplication.demo(noLights: true)
         app.buttons["Studio"].firstMatch.tap()
