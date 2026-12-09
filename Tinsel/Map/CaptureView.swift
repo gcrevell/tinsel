@@ -15,6 +15,7 @@ struct CaptureView: View {
     @State private var failure: String?
     @State private var attempt = 0
     @State private var started = Date.now
+    @State private var pausedAt: Date?
     @State private var finishing = false
     @State private var review: MappedLayout?
     @State private var retaking: Int?
@@ -109,7 +110,7 @@ struct CaptureView: View {
             ProgressView(value: Double(done), total: Double(max(total, 1)))
                 .tint(Color.accentPrimary)
             if let current, failure == nil {
-                status(lighting: current.spots.count, of: total)
+                status(lighting: pausedAt == nil ? current.spots.count : max(current.spots.count - 1, 0), of: total)
             }
             if let failure {
                 Label(failure, systemImage: "exclamationmark.triangle.fill")
@@ -134,11 +135,20 @@ struct CaptureView: View {
                     .disabled(finishing)
             }
             if next != nil {
-                Button(role: .cancel, action: close) {
-                    Text("Cancel").frame(maxWidth: .infinity, minHeight: 34)
+                HStack(spacing: 12) {
+                    if current != nil, failure == nil {
+                        Button(action: togglePause) {
+                            Label(pausedAt != nil ? "Resume" : "Pause", systemImage: pausedAt != nil ? "play.fill" : "pause.fill")
+                                .frame(maxWidth: .infinity, minHeight: 34)
+                        }
+                        .buttonStyle(.glass)
+                    }
+                    Button(role: .cancel, action: close) {
+                        Text("Cancel").frame(maxWidth: .infinity, minHeight: 34)
+                    }
+                    .buttonStyle(.glass)
+                    .foregroundStyle(Color.stateError)
                 }
-                .buttonStyle(.glass)
-                .foregroundStyle(Color.stateError)
                 .fontWeight(.semibold)
             }
         }
@@ -153,13 +163,13 @@ struct CaptureView: View {
             start += light.ledCount
             return led < start
         }
-        var text = "Lighting LED \(led - start + (light?.ledCount ?? 0) + 1) on \(light?.name ?? "")"
-        if led > 0 {
+        var text = "\(pausedAt == nil ? "Lighting" : "Paused at") LED \(led - start + (light?.ledCount ?? 0) + 1) on \(light?.name ?? "")"
+        if led > 0, pausedAt == nil {
             let left = Duration.seconds(Date.now.timeIntervalSince(started) / Double(led) * Double(total - led))
             text += " · about \(left.formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated, maximumUnitCount: 1))) left on this side"
         }
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Circle().fill(Color.stateSuccess).frame(width: 7, height: 7)
+            Circle().fill(pausedAt == nil ? Color.stateSuccess : Color.stateWarning).frame(width: 7, height: 7)
             Text(text).font(.footnote).foregroundStyle(Color.textSecondary)
         }
     }
@@ -184,15 +194,28 @@ struct CaptureView: View {
 
     private func captureSide() async {
         guard let next else { return }
-        (failure, current, started) = (nil, MappingView(side: sides[next], center: 0.5, spots: []), .now)
+        (failure, current, started, pausedAt) = (nil, MappingView(side: sides[next], center: 0.5, spots: []), .now, nil)
         do {
-            let view = try await model.capture(target, from: sides[next], with: camera) { current = $0 }
+            let view = try await model.capture(target, from: sides[next], with: camera) { view in
+                current = view
+                while pausedAt != nil, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
+            }
             if retaking == nil { views.append(view) } else { views[next] = view }
             retaking = nil
         } catch {
             failure = error.localizedDescription
         }
         current = nil
+    }
+
+    /// Holds the LED that's lit until resumed, and leaves the paused time out of the estimate of what's left.
+    private func togglePause() {
+        if let pausedAt {
+            started += Date.now.timeIntervalSince(pausedAt)
+            self.pausedAt = nil
+        } else {
+            pausedAt = .now
+        }
     }
 
     private func finish() async {
