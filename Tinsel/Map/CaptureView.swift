@@ -240,6 +240,7 @@ struct CaptureView: View {
     private func captureSide() async {
         let (index, from) = (next, scanSide)
         (failure, current, started, pausedAt) = (nil, MappingView(side: from, center: 0.5, spots: []), .now, nil)
+        (camera as? PhoneCamera)?.newScan()
         do {
             let view = try await model.capture(target, from: from, with: camera) { view in
                 current = view
