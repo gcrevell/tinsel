@@ -31,3 +31,15 @@ extension XCTestCase {
         return XCTWaiter().wait(for: [expectation], timeout: 5) == .completed
     }
 }
+
+extension XCUIElement {
+    /// Drags `list` up a little at a time until this element can be tapped. A swipe flicks a long list past it.
+    /// The drag runs down the list's left edge, clear of its sliders.
+    @MainActor func scrollIntoView(in list: XCUIElement) {
+        for _ in 0..<12 where !isHittable {
+            list.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.8)).press(
+                forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.45)),
+                withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+    }
+}
