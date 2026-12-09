@@ -44,4 +44,13 @@ extension AppModel {
             throw error
         }
     }
+
+    /// Works out where each LED of `target` is from the sides `capture` found, and writes each light its share.
+    public func saveMap(from views: [MappingView], for target: Target) async throws {
+        let group = lightGroup(target)
+        let wires = group.members.map(\.ledCount)
+        try await group.setLayout(try await Task.detached { try Mapping.layout(from: views, wires: wires) }.value)
+        for light in members(of: target) { layouts[light.id] = nil }
+        await loadLayouts(target)
+    }
 }
