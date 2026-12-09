@@ -27,10 +27,14 @@ struct CaptureView: View {
     var body: some View {
         ZStack {
             if let layout = review {
-                MapReview(target: target, views: views, layout: layout, close: close) { index in
-                    if index == nil { (views, side) = ([], .front) }
-                    (review, retaking, cameraOpen, preview) = (nil, index, false, nil)
-                }
+                MapReview(
+                    target: target, views: views, layout: layout, close: close,
+                    retake: { index in
+                        retaking = index
+                        leaveReview()
+                    },
+                    addScan: leaveReview,
+                    remove: { index in Task { await remove(index) } })
             } else {
                 capture
             }
@@ -181,12 +185,7 @@ struct CaptureView: View {
         return "Scan \(lastScan) done. \(lit) \(then)"
     }
 
-    /// Whether the scans so far saw the tree both from the front or back and from the left or right, which a 3D
-    /// layout needs.
-    private var canFinish: Bool {
-        let sides = Set(views.map(\.side))
-        return !sides.isDisjoint(with: [.front, .back]) && !sides.isDisjoint(with: [.left, .right])
-    }
+    private var canFinish: Bool { views.seeBothWays }
 
     /// The LEDs some scan found, leaving out strays as the layout does.
     private var foundSoFar: Int {
@@ -270,6 +269,21 @@ struct CaptureView: View {
         }
     }
 
+    private func leaveReview() {
+        (review, cameraOpen, preview) = (nil, false, nil)
+    }
+
+    private func remove(_ index: Int) async {
+        views.remove(at: index)
+        do {
+            review = try await model.layout(from: views, for: target)
+        } catch {
+            failure = error.localizedDescription
+            leaveReview()
+        }
+        try? await model.showUnmapped(target, after: views)
+    }
+
     private func finish() async {
         failure = nil
         do {
@@ -327,6 +341,14 @@ struct GuideLine: View {
                 .blur(radius: 6)
         }
         .allowsHitTesting(false)
+    }
+}
+
+extension [MappingView] {
+    /// Whether these scans saw the tree both from the front or back and from the left or right, which a 3D layout needs.
+    var seeBothWays: Bool {
+        let sides = Set(map(\.side))
+        return !sides.isDisjoint(with: [.front, .back]) && !sides.isDisjoint(with: [.left, .right])
     }
 }
 
