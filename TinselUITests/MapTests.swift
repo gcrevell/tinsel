@@ -42,6 +42,8 @@ final class MapTests: XCTestCase {
         XCTAssert(app.staticTexts["Side 1 of 2"].waitForExistence(timeout: 5))
         let halfway = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "([5-9][0-9]|1[0-9]{2}) of 200 LEDs found"))
         XCTAssert(halfway.firstMatch.waitForExistence(timeout: 30))
+        let status = NSPredicate(format: "label MATCHES %@", "Lighting LED [0-9]+ on Porch · about [0-9]+ sec left on this side")
+        XCTAssert(app.staticTexts.matching(status).firstMatch.exists)
         keepScreenshot("map-capture")
         XCTAssert(app.buttons["Start Side 2"].waitForExistence(timeout: 30))
         XCTAssert(app.staticTexts["200 of 200 LEDs found"].exists)
