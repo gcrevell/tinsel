@@ -32,6 +32,32 @@ final class StudioTests: XCTestCase {
         XCTAssert(app.otherElements["3D preview of every LED. Drag sideways to turn it."].waitForExistence(timeout: 5))
     }
 
+    func testKeepsEachEffectsSettings() {
+        let app = XCUIApplication.demo()
+        app.buttons["Studio"].firstMatch.tap()
+        app.buttons["Sweep"].tap()
+        let direction = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Direction'")).firstMatch
+        XCTAssert(direction.waitForExistence(timeout: 5))
+        direction.tap()
+        app.buttons["Around"].tap()
+        XCTAssertEqual(direction.label, "Direction, Around")
+        let list = app.collectionViews.firstMatch
+        list.swipeUp()
+        let width = app.sliders["Band width"]
+        XCTAssertEqual(width.value as? String, "0.25")
+        width.adjust(toNormalizedSliderPosition: 0.9)
+        let widened = width.value as? String
+        XCTAssertNotEqual(widened, "0.25")
+        keepScreenshot("studio-settings")
+        list.swipeDown()
+        app.buttons["Rainbow"].tap()
+        XCTAssertEqual(direction.label, "Direction, Up")
+        app.buttons["Sweep"].tap()
+        XCTAssertEqual(direction.label, "Direction, Around")
+        list.swipeUp()
+        XCTAssertEqual(width.value as? String, widened)
+    }
+
     func testAsksForALightFirst() {
         let app = XCUIApplication.demo(noLights: true)
         app.buttons["Studio"].firstMatch.tap()
