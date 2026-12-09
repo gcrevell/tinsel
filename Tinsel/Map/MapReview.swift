@@ -86,8 +86,8 @@ struct MapReview: View {
         let unseen = layout.seenFrom.count { $0 == nil }
         let note = switch unseen {
         case 0: "Every LED was seen from at least one side."
-        case 1: "1 wasn't seen from any side, so Tinsel placed it between its neighbors."
-        default: "\(unseen) weren't seen from any side, so Tinsel placed them between their neighbors."
+        case 1: "1 wasn't seen from any side, so Tinsel placed it between its neighbors. It's lit red on the tree."
+        default: "\(unseen) weren't seen from any side, so Tinsel placed them between their neighbors. They're lit red on the tree."
         }
         return VStack(alignment: .leading, spacing: 4) {
             Text("\(layout.points.count - unseen) of \(layout.points.count) LEDs seen")

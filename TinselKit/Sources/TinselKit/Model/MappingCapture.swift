@@ -21,8 +21,7 @@ extension AppModel {
     /// Finds each LED of `target` from one side of the tree. It photographs the tree with every LED off, then lights
     /// each LED on its own in realtime and photographs it. `progress` hears the side so far after each LED, and the
     /// next LED waits for it to return, so it can pause the side.
-    /// The lights go back to what they were playing after, even when the camera fails or the task is canceled.
-    /// The camera's guide line is the middle of each photo.
+    /// The lights stay in realtime after, until `endMapping`. The camera's guide line is the middle of each photo.
     public func capture(
         _ target: Target, from side: Side, with camera: any MappingCamera, progress: (MappingView) async -> Void = { _ in }
     ) async throws -> MappingView {
@@ -34,28 +33,50 @@ extension AppModel {
             if let led { frame.replaceSubrange(led * 3..<led * 3 + 3, with: [255, 255, 255]) }
             return group.liveFrames([frame])
         }
-        let preview = try LivePreview(sender: packets())
-        do {
-            try await preview.show(fps: 30, lighting(nil))
+        let preview = try mappingPreview()
+        try await preview.show(fps: 30, lighting(nil))
+        try await Task.sleep(for: camera.settle)
+        let dark = try await camera.photo(from: side)
+        var view = MappingView(side: side, center: Double(dark.width) / 2 / Double(dark.height), spots: [])
+        for led in 0..<count {
+            try Task.checkCancellation()
+            try await preview.show(fps: 30, lighting(led))
             try await Task.sleep(for: camera.settle)
-            let dark = try await camera.photo(from: side)
-            var view = MappingView(side: side, center: Double(dark.width) / 2 / Double(dark.height), spots: [])
-            for led in 0..<count {
-                try await preview.show(fps: 30, lighting(led))
-                try await Task.sleep(for: camera.settle)
-                let lit = try await camera.photo(from: side)
-                guard (lit.width, lit.height) == (dark.width, dark.height) else {
-                    throw LightError("The camera turned partway through the side. Hold it the same way, then try again.")
-                }
-                view.spots.append(await Task.detached { Mapping.spot(lit: lit, dark: dark) }.value)
-                await progress(view)
+            let lit = try await camera.photo(from: side)
+            guard (lit.width, lit.height) == (dark.width, dark.height) else {
+                throw LightError("The camera turned partway through the side. Hold it the same way, then try again.")
             }
-            try await preview.stop()
-            return view
-        } catch {
-            try? await Task { try await preview.stop() }.value
-            throw error
+            view.spots.append(await Task.detached { Mapping.spot(lit: lit, dark: dark) }.value)
+            await progress(view)
         }
+        return view
+    }
+
+    /// Lights the LEDs of `target` that none of `views` found in red, and turns the rest off, so it's clear where
+    /// to map from next. They stay that way until the next side or `endMapping`.
+    public func showUnmapped(_ target: Target, after views: [MappingView]) async throws {
+        try await stopLive()
+        let group = lightGroup(target)
+        let found = Mapping.clearestSides(of: views, wires: group.members.map(\.ledCount))
+        let frame: [UInt8] = found.flatMap { $0 == nil ? [255, 0, 0] : [0, 0, 0] }
+        try await mappingPreview().show(fps: 12, group.liveFrames([frame]))
+    }
+
+    /// Puts the lights back to what they were playing before mapping lit them.
+    public func endMapping() async throws {
+        let preview = mapping
+        mapping = nil
+        try await preview?.stop()
+    }
+
+    /// One realtime preview for the whole time a light is being mapped, so it remembers what the lights were
+    /// playing before the first side. A canceled task doesn't start one, so it can't outlive `endMapping`.
+    private func mappingPreview() throws -> LivePreview {
+        try Task.checkCancellation()
+        if let mapping { return mapping }
+        let preview = try LivePreview(sender: packets())
+        mapping = preview
+        return preview
     }
 
     /// Works out where each LED of `target` is from the sides `capture` found.
