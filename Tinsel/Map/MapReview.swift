@@ -1,16 +1,18 @@
 import SwiftUI
 import TinselKit
 
-/// The layout worked out from each side of the tree, to look over before it's written to the lights.
+/// The layout worked out from each scan of the tree, to look over before it's written to the lights.
 struct MapReview: View {
     @Environment(AppModel.self) private var model
     let target: Target
     let views: [MappingView]
     let layout: MappedLayout
     let close: () -> Void
-    /// Maps the side at an index again, or every side when it's nil.
-    let retake: (Int?) -> Void
+    let retake: (Int) -> Void
+    let addScan: () -> Void
+    let remove: (Int) async throws -> Void
     @State private var saving = false
+    @State private var removing: Int?
     @State private var failure: String?
 
     var body: some View {
@@ -38,14 +40,14 @@ struct MapReview: View {
                     List {
                         Section { summary }
                             .panelRow()
-                        Section("Found on Each Side") {
+                        Section("Scans") {
                             ForEach(views.indices, id: \.self, content: row)
                         }
                         .panelRow()
                         Section {
                             Button(saving ? "Saving…" : "Save to Lights", systemImage: "square.and.arrow.down") { saving = true }
                                 .buttonStyle(PrimaryButtonStyle())
-                                .disabled(saving)
+                                .disabled(saving || removing != nil)
                                 .listRowInsets(EdgeInsets())
                                 .listRowBackground(Color.clear)
                         } footer: {
@@ -66,7 +68,7 @@ struct MapReview: View {
             }
             .background(Color.surfacePage)
             .navigationTitle("Review Map")
-            .navigationSubtitle("\(model.name(of: target)) · \(views.count) sides")
+            .navigationSubtitle("\(model.name(of: target)) · \(views.count) scans")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -74,20 +76,30 @@ struct MapReview: View {
                         .disabled(saving)
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Retake", systemImage: "camera") { retake(nil) }
-                        .disabled(saving)
+                    Button("Add Scan", systemImage: "plus", action: addScan)
+                        .disabled(saving || removing != nil)
                 }
             }
         }
         .task(id: saving) { if saving { await save() } }
+        .task(id: removing) {
+            guard let index = removing else { return }
+            failure = nil
+            do {
+                try await remove(index)
+            } catch {
+                failure = error.localizedDescription
+            }
+            removing = nil
+        }
     }
 
     private var summary: some View {
         let unseen = layout.seenFrom.count { $0 == nil }
         let note = switch unseen {
-        case 0: "Every LED was seen from at least one side."
-        case 1: "1 wasn't seen from any side, so Tinsel placed it between its neighbors. It's lit red on the tree."
-        default: "\(unseen) weren't seen from any side, so Tinsel placed them between their neighbors. They're lit red on the tree."
+        case 0: "Every LED was seen by at least one scan."
+        case 1: "1 wasn't seen by any scan, so Tinsel placed it between its neighbors. It's lit red on the tree."
+        default: "\(unseen) weren't seen by any scan, so Tinsel placed them between their neighbors. They're lit red on the tree."
         }
         return VStack(alignment: .leading, spacing: 4) {
             Text("\(layout.points.count - unseen) of \(layout.points.count) LEDs seen")
@@ -112,7 +124,12 @@ struct MapReview: View {
             Circle()
                 .fill(view.side.color)
                 .frame(width: 10, height: 10)
-            Text("Side \(index + 1)")
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Scan \(index + 1)")
+                Text("From the \(view.side.title.lowercased())")
+                    .font(.caption)
+                    .foregroundStyle(Color.textSecondary)
+            }
             Spacer()
             ProgressView(value: Double(found), total: Double(max(view.spots.count, 1)))
                 .tint(view.side.color)
@@ -122,16 +139,18 @@ struct MapReview: View {
                 .foregroundStyle(Color.textSecondary)
                 .frame(minWidth: 78, alignment: .trailing)
             Menu {
-                Button("Retake Side \(index + 1)", systemImage: "camera") { retake(index) }
+                Button("Retake Scan \(index + 1)", systemImage: "camera") { retake(index) }
+                Button("Remove Scan \(index + 1)", systemImage: "trash", role: .destructive) { removing = index }
+                    .disabled(!views.enumerated().filter { $0.offset != index }.map(\.element).seeBothWays)
             } label: {
                 Image(systemName: "ellipsis").frame(width: 24, height: 24)
             }
-            .accessibilityLabel("Options for Side \(index + 1)")
-            .disabled(saving)
+            .accessibilityLabel("Options for Scan \(index + 1)")
+            .disabled(saving || removing != nil)
         }
     }
 
-    /// Each LED in the color of the side that saw it most clearly, or gray where none did.
+    /// Each LED in the color of the side of the scan that saw it most clearly, or gray where none did.
     private var colors: [UInt8] {
         layout.seenFrom.flatMap { side -> [UInt8] in
             let (hex, scale) = side.map { ($0.glow, 0.85) } ?? (0x5E5E68, 1)
