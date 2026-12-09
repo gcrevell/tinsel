@@ -121,6 +121,20 @@ public final class AppModel {
         return saved
     }
 
+    /// Names the light, on the light too so other apps show the same name.
+    public func renameLight(_ id: String, to name: String) async {
+        let name = name.trimmingCharacters(in: .whitespaces)
+        guard let light = library.light(id), name != light.name else { return }
+        do {
+            try await connection(to: light).rename(to: name)
+            guard var renamed = library.light(id) else { return }
+            renamed.name = name
+            change { $0.add(renamed) }
+        } catch {
+            problem = error.localizedDescription
+        }
+    }
+
     public func removeLight(_ id: String) {
         change { $0.removeLight(id) }
         connections[id] = nil
