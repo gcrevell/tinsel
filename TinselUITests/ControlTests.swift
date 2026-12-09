@@ -126,6 +126,24 @@ final class ControlTests: XCTestCase {
         keepScreenshot("porch-effects")
     }
 
+    func testPlaysAMovieOnAGroup() {
+        let app = XCUIApplication.demo()
+        app.staticTexts["Christmas Tree"].tap()
+        XCTAssert(app.staticTexts["Glow · 80%"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        let glow = app.buttons["Glow"], candyCane = app.buttons["Candy Cane"]
+        XCTAssert(candyCane.waitForExistence(timeout: 5), "The tree's movies didn't load.")
+        XCTAssert(glow.isSelected, "Glow isn't marked as playing.")
+        let storage = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "3 of 55 movies · 2,820 of 3,000 frames free"))
+        XCTAssert(storage.firstMatch.exists, "The storage meter doesn't count the demo's movies.")
+        candyCane.tap()
+        XCTAssert(candyCane.isSelected, "Candy Cane isn't marked as playing as soon as it's tapped.")
+        XCTAssertFalse(glow.isSelected)
+        keepScreenshot("tree-movies")
+        app.swipeDown()
+        XCTAssert(app.staticTexts["Candy Cane · 80%"].waitForExistence(timeout: 5), "The tree didn't play Candy Cane.")
+    }
+
     private func sliderValues(_ app: XCUIApplication) -> [String?] {
         ["Red", "Green", "Blue"].map { app.textFields[$0].value as? String }
     }
@@ -143,8 +161,9 @@ final class ControlTests: XCTestCase {
         XCTAssert(app.staticTexts["Warm white · 80%"].waitForExistence(timeout: 5))
         let stage = app.descendants(matching: .any)["3D preview of every LED. Drag sideways to turn it."]
         let facing = stage.screenshot().pngRepresentation
-        stage.swipeUp()
         stage.swipeDown()
+        stage.swipeUp()
+        app.swipeDown()
         XCTAssert(waitUntil(stage, looksLike: facing), "A drag that starts upwards or downwards turned the stage.")
         stage.swipeLeft()
         XCTAssertNotEqual(stage.screenshot().pngRepresentation, facing, "A sideways drag didn't turn the stage.")

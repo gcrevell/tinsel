@@ -33,6 +33,7 @@ public actor DemoLights: LightTransport {
             lights[host]?.movies = ["Glow", "Candy Cane", "Sparkle"].enumerated().map { id, name in
                 Movie(id: id, name: name, uniqueID: "DEMO-\(id)", ledsPerFrame: light.layout.count, frameCount: 60, fps: 12)
             }
+            lights[host]?.availableFrames -= 3 * 60
         }
     }
 
