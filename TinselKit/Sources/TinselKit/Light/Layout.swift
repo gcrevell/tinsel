@@ -21,6 +21,11 @@ public struct Layout: Codable, Sendable, Equatable {
         self.synthesized = synthesized
         self.coordinates = coordinates
     }
+
+    /// Whether the layout says where each LED really is in 3D, rather than a line or a guess.
+    public var isMapped: Bool {
+        source == "3d" && synthesized != true
+    }
 }
 
 extension Light {
