@@ -34,7 +34,7 @@ struct CaptureView: View {
                         leaveReview()
                     },
                     addScan: leaveReview,
-                    remove: { index in Task { await remove(index) } })
+                    remove: remove)
             } else {
                 capture
             }
@@ -273,14 +273,12 @@ struct CaptureView: View {
         (review, cameraOpen, preview) = (nil, false, nil)
     }
 
-    private func remove(_ index: Int) async {
-        views.remove(at: index)
-        do {
-            review = try await model.layout(from: views, for: target)
-        } catch {
-            failure = error.localizedDescription
-            leaveReview()
-        }
+    private func remove(_ index: Int) async throws {
+        var kept = views
+        kept.remove(at: index)
+        let layout = try await model.layout(from: kept, for: target)
+        try Task.checkCancellation()
+        (views, review) = (kept, layout)
         try? await model.showUnmapped(target, after: views)
     }
 

@@ -10,8 +10,9 @@ struct MapReview: View {
     let close: () -> Void
     let retake: (Int) -> Void
     let addScan: () -> Void
-    let remove: (Int) -> Void
+    let remove: (Int) async throws -> Void
     @State private var saving = false
+    @State private var removing: Int?
     @State private var failure: String?
 
     var body: some View {
@@ -46,7 +47,7 @@ struct MapReview: View {
                         Section {
                             Button(saving ? "Saving…" : "Save to Lights", systemImage: "square.and.arrow.down") { saving = true }
                                 .buttonStyle(PrimaryButtonStyle())
-                                .disabled(saving)
+                                .disabled(saving || removing != nil)
                                 .listRowInsets(EdgeInsets())
                                 .listRowBackground(Color.clear)
                         } footer: {
@@ -76,11 +77,21 @@ struct MapReview: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button("Add Scan", systemImage: "plus", action: addScan)
-                        .disabled(saving)
+                        .disabled(saving || removing != nil)
                 }
             }
         }
         .task(id: saving) { if saving { await save() } }
+        .task(id: removing) {
+            guard let index = removing else { return }
+            failure = nil
+            do {
+                try await remove(index)
+            } catch {
+                failure = error.localizedDescription
+            }
+            removing = nil
+        }
     }
 
     private var summary: some View {
@@ -129,13 +140,13 @@ struct MapReview: View {
                 .frame(minWidth: 78, alignment: .trailing)
             Menu {
                 Button("Retake Scan \(index + 1)", systemImage: "camera") { retake(index) }
-                Button("Remove Scan \(index + 1)", systemImage: "trash", role: .destructive) { remove(index) }
+                Button("Remove Scan \(index + 1)", systemImage: "trash", role: .destructive) { removing = index }
                     .disabled(!views.enumerated().filter { $0.offset != index }.map(\.element).seeBothWays)
             } label: {
                 Image(systemName: "ellipsis").frame(width: 24, height: 24)
             }
             .accessibilityLabel("Options for Scan \(index + 1)")
-            .disabled(saving)
+            .disabled(saving || removing != nil)
         }
     }
 
