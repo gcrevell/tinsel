@@ -17,7 +17,7 @@ struct EffectSettings: View {
                     ForEach(choices, id: \.value) { Text($0.label).tag($0.value) }
                 }
             case .code:
-                EmptyView()
+                CodeEditor(label: parameter.label, source: text(parameter.key))
             }
         }
     }
@@ -69,6 +69,31 @@ private struct RangeRow: View {
                 Text(label)
             }
             .accessibilityValue(Text(shown))
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+private struct CodeEditor: View {
+    let label: String
+    @Binding var source: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label)
+            TextEditor(text: $source)
+                .font(.system(size: 12, design: .monospaced))
+                .foregroundStyle(.white)
+                .scrollContentBackground(.hidden)
+                .padding(8)
+                .frame(minHeight: 180)
+                .background(Color.stage, in: .rect(cornerRadius: 10))
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .accessibilityLabel(label)
+            Text("JavaScript that runs for every LED, every frame, and returns [r, g, b].")
+                .font(.footnote)
+                .foregroundStyle(Color.textSecondary)
         }
         .padding(.vertical, 4)
     }

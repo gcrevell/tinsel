@@ -54,8 +54,15 @@ struct StudioStage: View {
         ZStack {
             Color.stage
             if let points = model.points(for: target) {
-                if case .success(let renderer) = studio.renderer(for: points) {
+                switch studio.renderer(for: points) {
+                case .success(let renderer):
                     LiveStage(points: points) { (try? renderer.frame(at: $0)) ?? [] }
+                case .failure(let error):
+                    Label(error.message, systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout.monospaced())
+                        .foregroundStyle(.white)
+                        .symbolRenderingMode(.multicolor)
+                        .padding()
                 }
             } else {
                 ProgressView().tint(.white)

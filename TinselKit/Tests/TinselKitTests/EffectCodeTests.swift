@@ -11,6 +11,11 @@ private func code(_ source: String? = nil, brightness: Double = 1) throws -> Pat
     #expect(error?.message.isEmpty == false)
 }
 
+@Test func readsCurledQuotesAndJoinedDashesAsTyped() throws {
+    let frame = try code("let i = 3; i—; return [i, ‘ab’.length, “abc”.length]").frame(at: 0)
+    #expect(frame.prefix(3) == [2, 2, 3])
+}
+
 @Test func returningANumberThrows() throws {
     let renderer = try code("return 7")
     #expect(throws: EffectError(message: "The function has to return [r, g, b]")) { try renderer.frame(at: 0) }
