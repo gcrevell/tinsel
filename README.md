@@ -31,7 +31,7 @@ Leave out `BUNDLE_ID` to use `com.tinsel.Tinsel`. To skip typing it, put `BUNDLE
 
 A build of a commit that the Version workflow tagged `v2026.12.19` is version 2026.12.19. A build from a branch is the next version `main` hasn't used this month, 2026.12.20 in that case. Build numbers count up from 1 for each version, and the script records each upload under `refs/testflight/` in your clone. `scripts/testflight --dry-run` prints the version and build number without building anything.
 
-`scripts/testflight` is shared by all of gcrevell's iOS apps and must match `ios/testflight` in [gcrevell/workflows](https://github.com/gcrevell/workflows#iostestflight-upload-to-testflight), whose README explains the numbering in full. Change it there first. What's specific to Tinsel is in `scripts/testflight.conf`.
+`scripts/testflight` is shared by all of gcrevell's iOS apps, copied from the private `gcrevell/ios-template`, so change it there first. What's specific to Tinsel is in `scripts/testflight.conf`. The **TestFlight** action in `t3.json` runs it from [T3 Code](https://t3.codes).
 
 The app declares that it uses no non-exempt encryption, since it only talks to lights over plain HTTP and UDP on the local network, so builds don't stop at the export compliance question.
 
