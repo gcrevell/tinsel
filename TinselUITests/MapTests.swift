@@ -119,6 +119,22 @@ final class MapTests: XCTestCase {
         XCTAssert(app.buttons["Open Camera"].waitForNonExistence(timeout: 5))
     }
 
+    func testSaysHowManyLEDsNoScanFound() {
+        let app = XCUIApplication.demo()
+        app.buttons["Map"].firstMatch.tap()
+        let tree = row(app, "Christmas Tree", saying: "Mapped in 3D")
+        XCTAssert(tree.waitForExistence(timeout: 5))
+        tree.tap()
+        app.buttons["Open Camera"].tap()
+        XCTAssert(app.buttons["Start Scan 1"].waitForExistence(timeout: 5))
+        app.buttons["Start Scan 1"].tap()
+        let unfound = NSPredicate(format: "label MATCHES %@", "Scan 1 done\\. [0-9]+ LEDs haven't been found yet\\. They're lit red on the tree\\. .*")
+        XCTAssert(app.staticTexts.matching(unfound).firstMatch.waitForExistence(timeout: 180))
+        XCTAssert(app.staticTexts["From the right"].exists)
+        XCTAssertFalse(app.buttons["Done"].exists)
+        keepScreenshot("map-capture-unfound")
+    }
+
     func testSaysWhichLightsAreOffline() {
         let app = XCUIApplication.demo(unplugging: ["demo-porch"])
         app.buttons["Map"].firstMatch.tap()
