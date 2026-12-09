@@ -13,7 +13,7 @@ SwiftUI app that controls Twinkly lights over their local API. See the README fo
 - This repo is public. Keep light addresses, network names, layouts from a real tree, team IDs and personal domains out of it.
 - The app is named Tinsel, not after Twinkly, which is a trademark. Name Twinkly only to say which lights it works with.
 - Signing in to a light ends any other session on it, Home Assistant's included. `Light` signs in only when a call needs a token, and signs in again once after a 401.
-- Don't set `DEVELOPMENT_TEAM` in the project, or a bundle ID that names a person. The team is picked in Xcode. `scripts/testflight` takes `TINSEL_BUNDLE_ID` from the environment, and the app's `PRODUCT_BUNDLE_IDENTIFIER` is `$(TINSEL_BUNDLE_ID)` so that one setting changes only the app.
+- Don't set `DEVELOPMENT_TEAM` in the project, or a bundle ID that names a person. The team is picked in Xcode. `scripts/testflight` takes `BUNDLE_ID` from the environment or `.env` and passes it as the `TINSEL_BUNDLE_ID` build setting. The app's `PRODUCT_BUNDLE_IDENTIFIER` is `$(TINSEL_BUNDLE_ID)` so that one setting changes only the app.
 - Leave `CURRENT_PROJECT_VERSION` at 1. `scripts/testflight` sets the build number for each upload.
 - `scripts/testflight` is a copy of `ios/testflight` in gcrevell/workflows, shared with the other iOS apps. Change it there, then copy it here; put what only Tinsel needs in `scripts/testflight.conf`.
 - `ITSAppUsesNonExemptEncryption` is `NO` because the app only uses plain HTTP and UDP. If it ever uses HTTPS, CryptoKit or other encryption, revisit that answer.
