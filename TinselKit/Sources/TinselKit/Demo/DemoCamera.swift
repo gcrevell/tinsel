@@ -24,7 +24,7 @@ final class DemoFrames: PacketSender {
 }
 
 /// Stands in for the camera in the demo. It sees where the demo lights really are from each side of the tree,
-/// with each LED as bright as the last frame its light was sent.
+/// with each LED as bright as the last frame its light was sent, except those on the far side of the tree.
 public struct DemoCamera: MappingCamera {
     static let (width, height, scale, ground) = (120, 160, 54.0, 110.0)
     let frames: DemoFrames
@@ -46,7 +46,8 @@ public struct DemoCamera: MappingCamera {
     static func photo(of frames: [String: [UInt8]], from side: Side) -> LumaImage {
         var pixels = [UInt8](repeating: 8, count: width * height)
         for (host, frame) in frames {
-            for (led, place) in DemoLights.places[host, default: []].enumerated() where led * 3 + 2 < frame.count {
+            for (led, place) in DemoLights.places[host, default: []].enumerated()
+            where led * 3 + 2 < frame.count && sees(place, from: side) {
                 let glow = frame[led * 3..<led * 3 + 3].max()!
                 let at = spot(of: place, from: side)
                 let (x, y) = (Int(at.x * Double(height)), Int(at.y * Double(height)))
@@ -58,6 +59,12 @@ public struct DemoCamera: MappingCamera {
             }
         }
         return LumaImage(width: width, height: height, pixels: pixels)
+    }
+
+    /// Whether `place` is near enough to `side` that the rest of the tree doesn't hide it.
+    static func sees(_ place: Layout.Point, from side: Side) -> Bool {
+        let angle = Double(side.rawValue) * .pi / 180
+        return place.x * sin(angle) + place.z * cos(angle) > -0.3
     }
 
     /// Where `place` shows up in a photo from `side`, looking straight at the tree.

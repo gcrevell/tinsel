@@ -22,13 +22,28 @@ struct DemoCameraTests {
     @Test(arguments: [Side.front, .right])
     nonisolated func findsEachLEDWhereItReallyIsInAPhoto(from side: Side) throws {
         let (places, dark) = (DemoLights.places["demo-tree-left"]!, DemoCamera.photo(of: [:], from: side))
-        for led in stride(from: 0, to: places.count, by: 7) {
+        for led in stride(from: 0, to: places.count, by: 7) where DemoCamera.sees(places[led], from: side) {
             var frame = [UInt8](repeating: 0, count: places.count * 3)
             frame[led * 3] = 255
             let spot = try #require(Mapping.spot(lit: DemoCamera.photo(of: ["demo-tree-left": frame], from: side), dark: dark))
             let place = DemoCamera.spot(of: places[led], from: side)
             #expect(hypot(spot.x - place.x, spot.y - place.y) < 1.0 / 160)
         }
+    }
+
+    @Test nonisolated func hidesLEDsOnTheFarSideOfTheTree() {
+        let dark = DemoCamera.photo(of: [:], from: .front)
+        func found(_ led: Int) -> Bool {
+            var frame = [UInt8](repeating: 0, count: treeLeft.count * 3)
+            frame[led * 3] = 255
+            return Mapping.spot(lit: DemoCamera.photo(of: ["demo-tree-left": frame], from: .front), dark: dark) != nil
+        }
+        let near = treeLeft.indices.filter { treeLeft[$0].z > 0.5 }
+        let far = treeLeft.indices.filter { treeLeft[$0].z < -0.5 }
+        #expect(!near.isEmpty && !far.isEmpty)
+        #expect(near.allSatisfy(found))
+        #expect(!far.contains(where: found))
+        #expect(treeLeft.allSatisfy { place in Side.allCases.contains { DemoCamera.sees(place, from: $0) } })
     }
 
     @Test func seesWhatLiveShows() async throws {
