@@ -24,10 +24,14 @@ Once, in [App Store Connect](https://appstoreconnect.apple.com/apps), create the
 Then, for each build, from any branch:
 
 ```sh
-DEVELOPMENT_TEAM=<your team ID> TINSEL_BUNDLE_ID=<your bundle ID> scripts/testflight
+TINSEL_BUNDLE_ID=<your bundle ID> scripts/testflight
 ```
 
-Leave out `TINSEL_BUNDLE_ID` to use `com.tinsel.Tinsel`. The script runs TinselKit's tests in a Release build and stops if any fail. It then archives a Release build, numbers it from the current UTC time (`YYYYMMDD.HHMM`) so every upload is higher than the last, and uploads it. The Version workflow tags every push to `main` as `vYYYY.M.N`. The script uses the newest such tag at or before the commit as the app's version, so a build of `v2026.12.4` is version 2026.12.4. Xcode creates the distribution certificate and provisioning profile the first time. After App Store Connect finishes processing, which usually takes a few minutes, the build appears under **TestFlight**. Add yourself to an internal testing group there, then install it with the TestFlight app on your iPhone.
+Leave out `TINSEL_BUNDLE_ID` to use `com.tinsel.Tinsel`. The script uses the team signed in to Xcode; if there's more than one, set `DEVELOPMENT_TEAM` to your team ID. It runs TinselKit's tests in a Release build and stops if any fail, then archives a Release build and uploads it. Xcode creates the distribution certificate and provisioning profile the first time. After App Store Connect finishes processing, which usually takes a few minutes, the build appears under **TestFlight**. Add yourself to an internal testing group there, then install it with the TestFlight app on your iPhone.
+
+A build of a commit that the Version workflow tagged `v2026.12.19` is version 2026.12.19. A build from a branch is the next version `main` hasn't used this month, 2026.12.20 in that case. Build numbers count up from 1 for each version, and the script records each upload under `refs/testflight/` in your clone. `scripts/testflight --dry-run` prints the version and build number without building anything.
+
+`scripts/testflight` is shared by all of gcrevell's iOS apps and must match `ios/testflight` in [gcrevell/workflows](https://github.com/gcrevell/workflows#iostestflight-upload-to-testflight), whose README explains the numbering in full. Change it there first. What's specific to Tinsel is in `scripts/testflight.conf`.
 
 The app declares that it uses no non-exempt encryption, since it only talks to lights over plain HTTP and UDP on the local network, so builds don't stop at the export compliance question.
 
