@@ -43,7 +43,7 @@ public struct SavedGroup: Codable, Hashable, Sendable, Identifiable {
 }
 
 /// The lights and groups Tinsel keeps between launches. A light is in at most one group, because mapping a
-/// group writes its lights' layouts.
+/// group writes its lights' layouts, and a group has at least two lights.
 public struct Library: Codable, Sendable, Equatable {
     public private(set) var lights: [SavedLight] = []
     public private(set) var groups: [SavedGroup] = []
@@ -75,16 +75,17 @@ public struct Library: Codable, Sendable, Equatable {
         }
     }
 
-    /// Removes a light and takes it out of its group, removing the group if that leaves it empty.
+    /// Removes a light and takes it out of its group, deleting the group if that leaves it one light.
     public mutating func removeLight(_ id: String) {
         lights.removeAll { $0.id == id }
         for index in groups.indices {
             groups[index].lightIDs.removeAll { $0 == id }
         }
-        groups.removeAll { $0.lightIDs.isEmpty }
+        groups.removeAll { $0.lightIDs.count < 2 }
     }
 
-    /// Adds a group or updates the one with its ID, taking its lights out of any other group.
+    /// Adds a group or updates the one with its ID, taking its lights out of any other group. A group that's
+    /// left with one light is deleted.
     public mutating func save(_ group: SavedGroup) throws {
         var group = group
         group.name = group.name.trimmingCharacters(in: .whitespaces)
@@ -96,7 +97,7 @@ public struct Library: Codable, Sendable, Equatable {
         for index in groups.indices where groups[index].id != group.id {
             groups[index].lightIDs.removeAll(where: group.lightIDs.contains)
         }
-        groups.removeAll { $0.lightIDs.isEmpty }
+        groups.removeAll { $0.id != group.id && $0.lightIDs.count < 2 }
         if let index = groups.firstIndex(where: { $0.id == group.id }) {
             groups[index] = group
         } else {

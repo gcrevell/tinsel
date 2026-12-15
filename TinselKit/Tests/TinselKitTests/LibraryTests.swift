@@ -31,17 +31,20 @@ struct LibraryTests {
 
     @Test func movesALightFromItsOldGroup() throws {
         var library = library
+        library.add(SavedLight(id: "dd", host: "10.0.0.24", name: "Window", ledCount: 250))
         try library.save(SavedGroup(name: "Tree", lightIDs: ["aa", "bb", "cc"]))
-        try library.save(SavedGroup(name: " Porch and tree ", lightIDs: ["cc", "aa"]))
-        #expect(library.groups.map(\.name) == ["Tree", "Porch and tree"])
-        #expect(library.groups.map(\.lightIDs) == [["bb"], ["cc", "aa"]])
+        try library.save(SavedGroup(name: " Porch and window ", lightIDs: ["cc", "dd"]))
+        #expect(library.groups.map(\.name) == ["Tree", "Porch and window"])
+        #expect(library.groups.map(\.lightIDs) == [["aa", "bb"], ["cc", "dd"]])
     }
 
-    @Test func removesAGroupThatsLeftEmpty() throws {
+    @Test func deletesAGroupLeftWithOneLightOrNone() throws {
         var library = library
         try library.save(SavedGroup(name: "Tree", lightIDs: ["aa", "bb"]))
         try library.save(SavedGroup(name: "All", lightIDs: ["aa", "bb", "cc"]))
         #expect(library.groups.map(\.name) == ["All"])
+        try library.save(SavedGroup(name: "Porch and left", lightIDs: ["cc", "aa"]))
+        #expect(library.groups.map(\.name) == ["Porch and left"])
     }
 
     @Test func updatesAGroupInPlace() throws {
@@ -74,10 +77,10 @@ struct LibraryTests {
 
     @Test func removingALightTakesItOutOfItsGroup() throws {
         var library = library
-        try library.save(SavedGroup(name: "Tree", lightIDs: ["aa", "bb"]))
+        try library.save(SavedGroup(name: "Tree", lightIDs: ["aa", "bb", "cc"]))
         library.removeLight("aa")
         #expect(library.lights.map(\.id) == ["bb", "cc"])
-        #expect(library.groups.map(\.lightIDs) == [["bb"]])
+        #expect(library.groups.map(\.lightIDs) == [["bb", "cc"]])
         library.removeLight("bb")
         #expect(library.groups.isEmpty)
     }

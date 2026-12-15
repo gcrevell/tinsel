@@ -41,16 +41,18 @@ final class LightsListTests: XCTestCase {
         XCTAssert(row("Porch", in: app).exists)
     }
 
-    func testRemovingATreeLightLeavesTheOtherInItsGroup() {
+    func testRemovingATreeLightDeletesTheTree() {
         let app = XCUIApplication.demo()
         let left = row("Tree Left", in: app)
         XCTAssert(left.waitForExistence(timeout: 5))
         left.swipeLeft()
         app.buttons["Remove"].tap()
-        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "It also leaves Christmas Tree.")).firstMatch
-            .waitForExistence(timeout: 5))
+        let deleted = "Christmas Tree is deleted too, since only one of its lights would be left."
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", deleted)).firstMatch.waitForExistence(timeout: 5))
+        keepScreenshot("remove-tree-light")
         app.buttons["Remove Light"].tap()
-        XCTAssert(row("Christmas Tree", in: app).staticTexts["1 light · 400 LEDs"].waitForExistence(timeout: 5))
+        XCTAssert(row("Christmas Tree", in: app).waitForNonExistence(timeout: 5))
+        XCTAssert(row("Tree Right", in: app).staticTexts["400 LEDs"].exists)
     }
 
     func testDeletesAGroupAndKeepsItsLights() {

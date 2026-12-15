@@ -23,13 +23,35 @@ final class GroupTests: XCTestCase {
         XCTAssertFalse(app.buttons["Save"].isEnabled, "A group of one light can be saved.")
         editor.buttons["Tree Left"].tap()
         XCTAssert(editor.buttons["Tree Left"].isSelected)
-        XCTAssert(editor.staticTexts["2 lights · 650 LEDs. Tree Left leaves Christmas Tree."].exists)
+        XCTAssert(editor.staticTexts["2 lights · 650 LEDs. Christmas Tree is deleted, since only one of its lights would be left."].exists)
         keepScreenshot("new-group")
         app.buttons["Save"].tap()
         XCTAssert(row("Front", in: app).staticTexts["2 lights · 650 LEDs"].waitForExistence(timeout: 5))
-        XCTAssert(row("Christmas Tree", in: app).staticTexts["1 light · 400 LEDs"].exists)
+        XCTAssertFalse(row("Christmas Tree", in: app).exists)
         XCTAssert(row("Tree Left", in: app).staticTexts["400 LEDs · Front"].exists)
+        XCTAssert(row("Tree Right", in: app).staticTexts["400 LEDs"].exists)
         keepScreenshot("lights-with-new-group")
+    }
+
+    func testSaysWhichLightsLeaveAGroupThatKeepsTwo() {
+        let app = XCUIApplication.demo()
+        app.staticTexts["Christmas Tree"].tap()
+        app.buttons["Edit Group"].tap()
+        let editor = editor(app)
+        XCTAssert(editor.waitForExistence(timeout: 5))
+        editor.buttons["Window"].tap()
+        app.buttons["Save"].tap()
+        XCTAssert(editor.waitForNonExistence(timeout: 5))
+        showLightsList(app)
+        add("New Group", in: app)
+        XCTAssert(editor.waitForExistence(timeout: 5))
+        editor.textFields["Group Name"].tap()
+        editor.textFields["Group Name"].typeText("Front")
+        editor.buttons["Window"].tap()
+        editor.buttons["Porch"].tap()
+        XCTAssert(editor.staticTexts["2 lights · 450 LEDs. Window leaves Christmas Tree."].exists)
+        app.buttons["Save"].tap()
+        XCTAssert(row("Christmas Tree", in: app).staticTexts["2 lights · 800 LEDs"].waitForExistence(timeout: 5))
     }
 
     func testSaysWhenANewGroupTakesAllOfAnothersLights() {

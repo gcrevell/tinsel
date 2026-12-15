@@ -122,9 +122,12 @@ struct GroupEditor: View {
         for other in model.library.groups where other.id != group?.id {
             let moving = chosen.filter { other.lightIDs.contains($0.id) }
             guard !moving.isEmpty else { continue }
-            lines.append(moving.count == other.lightIDs.count
-                ? "\(other.name) is deleted, since all its lights move here."
-                : "\(moving.map(\.name).formatted()) \(moving.count == 1 ? "leaves" : "leave") \(other.name).")
+            let line = switch other.lightIDs.count - moving.count {
+            case 0: "\(other.name) is deleted, since all its lights move here."
+            case 1: "\(other.name) is deleted, since only one of its lights would be left."
+            default: "\(moving.map(\.name).formatted()) \(moving.count == 1 ? "leaves" : "leave") \(other.name)."
+            }
+            lines.append(line)
         }
         return lines.joined(separator: " ")
     }
