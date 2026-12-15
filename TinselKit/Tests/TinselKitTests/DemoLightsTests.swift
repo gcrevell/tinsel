@@ -16,6 +16,13 @@ struct DemoLightsTests {
         }
     }
 
+    @Test func findsTheLightsThatArePluggedIn() async throws {
+        let found = await DemoLights(unplugged: ["demo-window"]).find()
+        #expect(found.map(\.name) == ["Tree Left", "Tree Right", "Porch"])
+        #expect(try await AppModel.demo(addingLights: false).lightsToAdd().count == 4)
+        #expect(try await AppModel.demo().lightsToAdd().isEmpty)
+    }
+
     @Test func keepsWhatsSetOnALight() async throws {
         let light = Light(host: "demo-porch", transport: demo)
         let red = RGB(red: 255, green: 0, blue: 0)

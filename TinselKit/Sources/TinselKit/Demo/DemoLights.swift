@@ -36,6 +36,11 @@ public actor DemoLights: LightTransport {
         }
     }
 
+    /// The lights that would answer Discovery, so the demo never looks on the real network.
+    public func find() -> [DiscoveredLight] {
+        DemoLights.hosts.filter { !unplugged.contains($0) }.map { DiscoveredLight(address: $0, name: lights[$0]?.name ?? $0) }
+    }
+
     public func send(_ request: LightRequest, to host: String) async throws -> LightResponse {
         if unplugged.contains(host) {
             throw URLError(.timedOut, userInfo: [NSLocalizedDescriptionKey: "The request timed out."])
@@ -136,12 +141,14 @@ public actor DemoLights: LightTransport {
 }
 
 extension AppModel {
-    /// A model of the demo lights, with the two strings on the tree grouped.
-    public static func demo(unplugged: Set<String> = []) -> AppModel {
+    /// A model of the demo lights, added with the two strings on the tree grouped unless `addingLights` is false.
+    public static func demo(unplugged: Set<String> = [], addingLights: Bool = true) -> AppModel {
         precondition(
             unplugged.isSubset(of: DemoLights.hosts),
             "Only demo lights can be unplugged: \(DemoLights.hosts.joined(separator: ", ")).")
-        let model = AppModel(file: nil, transport: DemoLights(unplugged: unplugged))
+        let demo = DemoLights(unplugged: unplugged)
+        let model = AppModel(file: nil, transport: demo, findLights: { await demo.find() })
+        guard addingLights else { return model }
         let lights = zip(DemoLights.hosts, [("Tree Left", 400), ("Tree Right", 400), ("Window", 250), ("Porch", 200)])
         for (host, (name, ledCount)) in lights {
             model.library.add(SavedLight(id: host, host: host, name: name, ledCount: ledCount))

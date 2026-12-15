@@ -28,12 +28,19 @@ public final class AppModel {
     @ObservationIgnored var sending: [Target: (number: Int, task: Task<Void, Never>)] = [:]
     @ObservationIgnored private var file: LibraryFile?
     @ObservationIgnored private let transport: any LightTransport
+    @ObservationIgnored private let findLights: @Sendable () async throws -> [DiscoveredLight]
     @ObservationIgnored private var connections: [String: Light] = [:]
     /// What each light was playing the last time it was on, to go back to when it's turned on.
     @ObservationIgnored var lastOnModes: [String: LightMode] = [:]
 
-    public init(file: LibraryFile?, transport: any LightTransport = HTTPLightTransport()) {
+    public init(
+        file: LibraryFile?, transport: any LightTransport = HTTPLightTransport(),
+        findLights: @escaping @Sendable () async throws -> [DiscoveredLight] = {
+            try await Discovery.find(in: Discovery.nearbyHosts())
+        }
+    ) {
         self.transport = transport
+        self.findLights = findLights
         do {
             library = try file?.load() ?? Library()
             self.file = file
@@ -100,6 +107,12 @@ public final class AppModel {
             problem = error.localizedDescription
         }
         await refresh(target)
+    }
+
+    /// The lights that answer on this network, other than the ones already added.
+    public func lightsToAdd() async throws -> [DiscoveredLight] {
+        let found = try await findLights()
+        return found.filter { light in !library.lights.contains { $0.host == light.address } }
     }
 
     /// Adds the light at `host`, or updates the saved one if it has moved there.
