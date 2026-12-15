@@ -79,14 +79,25 @@ struct GroupEditor: View {
     }
 
     private func detail(_ light: SavedLight) -> String {
-        "\(light.ledCount.formatted()) LEDs"
+        let leds = "\(light.ledCount.formatted()) LEDs"
+        guard let other = model.library.group(containing: light.id) else { return leds }
+        return "\(leds) · In \(other.name)"
     }
 
+    /// What the group will be, and what saving it takes from other groups, since a light is in at most one.
     private var summary: String {
         let chosen = lightIDs.compactMap(model.library.light)
         guard chosen.count >= 2 else { return "Choose at least two lights to play together." }
         let leds = chosen.reduce(0) { $0 + $1.ledCount }
-        return "\(chosen.count) lights · \(leds.formatted()) LEDs."
+        var lines = ["\(chosen.count) lights · \(leds.formatted()) LEDs."]
+        for other in model.library.groups {
+            let moving = chosen.filter { other.lightIDs.contains($0.id) }
+            guard !moving.isEmpty else { continue }
+            lines.append(moving.count == other.lightIDs.count
+                ? "\(other.name) is deleted, since all its lights move here."
+                : "\(moving.map(\.name).formatted()) \(moving.count == 1 ? "leaves" : "leave") \(other.name).")
+        }
+        return lines.joined(separator: " ")
     }
 
     private func save() {
