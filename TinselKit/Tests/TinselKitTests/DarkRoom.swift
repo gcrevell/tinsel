@@ -9,22 +9,28 @@ struct DarkRoom {
 
     let width: Int
     let height: Int
+    /// How far, in pixels right and down, everything in view has moved as the camera drifted since the first photo.
+    let drift: (x: Double, y: Double)
     var light: [SIMD3<Double>]
 
-    init(width: Int = 240, height: Int = 180, seed: UInt64) {
+    init(width: Int = 240, height: Int = 180, seed: UInt64, drift: (x: Double, y: Double) = (0, 0)) {
         var state = seed
+        let lamp = (x: Int(drift.x.rounded()), y: Int(drift.y.rounded()))
         light = (0..<width * height).map { i in
             let noise = SIMD3<Double>((0..<3).map { _ in
                 state = state &* 6364136223846793005 &+ 1442695040888963407
                 return Double(state >> 60)
             })
-            return (i % width < 30 && i / width < 30 ? SIMD3(240, 220, 170) : SIMD3(repeating: 20)) + noise
+            let isLamp = (lamp.x..<lamp.x + 30).contains(i % width) && (lamp.y..<lamp.y + 30).contains(i / width)
+            return (isLamp ? SIMD3(240, 220, 170) : SIMD3(repeating: 20)) + noise
         }
-        (self.width, self.height) = (width, height)
+        (self.width, self.height, self.drift) = (width, height, drift)
     }
 
-    /// An LED glowing `color` at `brightness`, centered at (x, y) in pixels from the top left and about `size` across.
+    /// An LED glowing `color` at `brightness`, centered at (x, y) in pixels from the top left of the first photo and
+    /// about `size` across.
     mutating func glow(at x: Double, _ y: Double, color: SIMD3<Double>, brightness: Double = 220, size: Double = 1) {
+        let (x, y) = (x + drift.x, y + drift.y)
         let reach = Int(size * 4) + 1
         for row in max(Int(y) - reach, 0)...min(Int(y) + reach, height - 1) {
             for column in max(Int(x) - reach, 0)...min(Int(x) + reach, width - 1) {
