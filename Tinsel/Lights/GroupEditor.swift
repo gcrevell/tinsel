@@ -9,6 +9,7 @@ struct GroupEditor: View {
     @State private var name: String
     @State private var lightIDs: [String]
     @State private var problem: String?
+    @State private var confirmingDelete = false
 
     init(group: SavedGroup?) {
         self.group = group
@@ -37,6 +38,23 @@ struct GroupEditor: View {
                     Section {
                         Label(problem, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(Color.stateError)
+                    }
+                    .panelRow()
+                }
+                if let group {
+                    Section {
+                        Button("Delete Group", role: .destructive) { confirmingDelete = true }
+                            .frame(maxWidth: .infinity)
+                            .confirmationDialog("Delete \(group.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                                Button("Delete Group", role: .destructive) {
+                                    dismiss()
+                                    model.removeGroup(group.id)
+                                }
+                            } message: {
+                                Text("Its lights stay in Tinsel.")
+                            }
+                    } footer: {
+                        Text("The lights stay. Only the group goes.")
                     }
                     .panelRow()
                 }
