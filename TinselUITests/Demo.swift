@@ -26,6 +26,10 @@ extension XCTestCase {
         }
     }
 
+    @MainActor func row(_ name: String, in app: XCUIApplication) -> XCUIElement {
+        app.cells.containing(.switch, identifier: name).firstMatch
+    }
+
     @MainActor func waitUntil(_ element: XCUIElement, is value: String) -> Bool {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)
         return XCTWaiter().wait(for: [expectation], timeout: 5) == .completed

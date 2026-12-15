@@ -47,6 +47,20 @@ final class SplitViewTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Choose a Light"].exists, "The list covers the message once it's reopened.")
     }
 
+    func testClosesALightsPageOnceItsRemoved() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Only an iPad shows the list beside a light.")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication.demo()
+        XCTAssert(app.staticTexts["Window"].waitForExistence(timeout: 5))
+        app.staticTexts["Window"].tap()
+        XCTAssert(app.navigationBars["Window"].waitForExistence(timeout: 5))
+        row("Window", in: app).swipeLeft()
+        app.buttons["Remove"].tap()
+        app.buttons["Remove Light"].tap()
+        XCTAssert(app.staticTexts["Choose a Light"].waitForExistence(timeout: 5), "The removed light's page is still open.")
+    }
+
     func testSaysToChooseALightWhenOpenedInLandscape() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Only an iPad shows the list beside a light.")
         XCUIDevice.shared.orientation = .landscapeLeft

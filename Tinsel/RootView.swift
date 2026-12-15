@@ -28,6 +28,9 @@ struct RootView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .onChange(of: selection) { showListUnlessChosen() }
+        .onChange(of: model.library) {
+            if let selection, model.members(of: selection).isEmpty { self.selection = nil }
+        }
         .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: {
             landscape = $0
             showListUnlessChosen()
