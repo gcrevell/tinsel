@@ -53,6 +53,12 @@ struct LibraryTests {
         #expect(library.groups == [group])
     }
 
+    @Test func keepsTheOrderOfAGroupsLightsWhenTheyChange() {
+        var group = SavedGroup(name: "Tree", lightIDs: ["aa", "bb", "cc"])
+        group.setLights(["cc", "dd", "aa"])
+        #expect(group.lightIDs == ["aa", "cc", "dd"])
+    }
+
     @Test func refusesAGroupItCantKeep() {
         var library = library
         #expect(throws: LightError("Give the group a name")) {

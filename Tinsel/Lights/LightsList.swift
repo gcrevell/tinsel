@@ -24,7 +24,7 @@ struct LightsList: View {
             }
         }
         .sheet(isPresented: $addingLight) { AddLightSheet() }
-        .sheet(isPresented: $makingGroup) { GroupEditor() }
+        .sheet(isPresented: $makingGroup) { GroupEditor(group: nil) }
         .refreshable { await model.refresh() }
         .task(id: model.library.lights) { await model.loadLayouts() }
     }

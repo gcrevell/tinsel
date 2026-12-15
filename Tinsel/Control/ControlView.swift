@@ -6,6 +6,7 @@ struct ControlView: View {
     @Environment(AppModel.self) private var model
     let target: Target
     @State private var readLayouts = false
+    @State private var editing: SavedGroup?
 
     var body: some View {
         let state = model.state(of: target)
@@ -52,6 +53,12 @@ struct ControlView: View {
         .themedListBackground()
         .navigationTitle(model.name(of: target))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if case .group(let id) = target, let group = model.library.group(id) {
+                Button("Edit Group", systemImage: "pencil") { editing = group }
+            }
+        }
+        .sheet(item: $editing) { GroupEditor(group: $0) }
         .refreshable { await model.refresh(target) }
         .task {
             await model.refresh(target)

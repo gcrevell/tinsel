@@ -34,6 +34,12 @@ public struct SavedGroup: Codable, Hashable, Sendable, Identifiable {
         self.name = name
         self.lightIDs = lightIDs
     }
+
+    /// Chooses the group's lights, keeping the order of the ones it already had, since that order numbers its LEDs.
+    public mutating func setLights(_ ids: [String]) {
+        let kept = lightIDs.filter(ids.contains)
+        lightIDs = kept + ids.filter { !kept.contains($0) }
+    }
 }
 
 /// The lights and groups Tinsel keeps between launches. A light is in at most one group, because mapping a
