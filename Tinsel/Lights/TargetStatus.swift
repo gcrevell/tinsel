@@ -42,6 +42,7 @@ struct TargetThumbnail: View {
             points: points, colors: state.glow(count: points.count),
             camera: StageCamera(yaw: -0.62, pitch: 0.12), showsGrid: false, radius: 1, dotScale: 0.3)
             .opacity(state.isOn ? 1 : 0.3)
+            .background(Color.stage)
             .clipShape(.rect(cornerRadius: 11))
             .overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(.white.opacity(0.08)) }
             .accessibilityHidden(true)
