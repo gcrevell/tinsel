@@ -21,6 +21,9 @@ public struct FlashCode: Sendable {
     /// How many frames each LED's code takes.
     public var length: Int { digits + 3 }
 
+    /// How many photos a scan takes: one of each of `frames`.
+    public var photoCount: Int { 4 + length }
+
     /// The color `led` shows in each frame of its code: 0 for red, 1 for green, 2 for blue.
     public func code(of led: Int) -> [Int] {
         var rest = led

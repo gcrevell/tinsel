@@ -183,15 +183,15 @@ struct MappingCaptureTests {
         #expect(await second.mode == "movie")
     }
 
-    @Test func savesEachLightItsShareOfTheMap() async throws {
+    @Test func savesEachLightItsShareOfAFlatMap() async throws {
         let model = try await model()
         await model.loadLayouts()
         let old = ["first": await first.layout, "second": await second.layout]
         let views = spiralViews
         try await model.saveLayout(try await model.layout(from: views, for: .group(tree.id)), for: .group(tree.id))
         let map = try Mapping.layout(from: views, wires: [4, 4]).points
-        #expect(await first.layout == Layout(source: "3d", synthesized: false, coordinates: Array(map[..<4])))
-        #expect(await second.layout == Layout(source: "3d", synthesized: false, coordinates: Array(map[4...])))
+        #expect(await first.layout == Layout(source: "2d", synthesized: false, coordinates: Array(map[..<4])))
+        #expect(await second.layout == Layout(source: "2d", synthesized: false, coordinates: Array(map[4...])))
         #expect(model.layouts["first"] == (await first.layout))
         #expect(model.layouts["second"] == (await second.layout))
         #expect(model.library.oldLayouts == old)

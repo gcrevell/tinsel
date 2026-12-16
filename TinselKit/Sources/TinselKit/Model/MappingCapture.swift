@@ -84,7 +84,7 @@ extension AppModel {
     public func saveLayout(_ layout: MappedLayout, for target: Target) async throws {
         let group = lightGroup(target)
         keepLayouts(try await group.layouts(), of: target)
-        try await group.setLayout(layout.points)
+        try await group.setLayout(layout.points, isFlat: layout.isFlat)
         await reloadLayouts(target)
     }
 

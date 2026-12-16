@@ -14,19 +14,20 @@ struct MapSetupSheet: View {
         NavigationStack {
             List {
                 Section {
-                    SidesDiagram()
+                    ScanSpotsDiagram()
                         .frame(height: 220)
                         .frame(maxWidth: .infinity)
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.stage)
                 } footer: {
-                    Text("Scan the tree from the front, then walk around it to the right, scanning as many times as it takes. "
-                        + "Between scans, the LEDs no scan has found yet light up red. A tree against a wall only needs the front and one side.")
+                    Text("Scan the tree from anywhere you can see it, then take a few steps to one side and scan again. "
+                        + "Tinsel works out where each LED is in 3D from where the scans overlap, so a tree against a wall only needs "
+                        + "scans from the front. Between scans, the LEDs no scan has found yet light up red.")
                 }
                 Section("Before You Start") {
-                    tip("lightbulb.min", "Dim the room", "Turn off other lights so the camera only sees one LED at a time.")
-                    tip("figure.stand", "Stand back", "About 6 feet away, so the whole tree is in the picture.")
-                    tip("iphone.gen3", "Hold steady", "Keep the tree's center on the guide line until the scan is done.")
+                    tip("lightbulb.min", "Dim the room", "Turn off other lights so the camera sees only the tree's LEDs.")
+                    tip("figure.stand", "Fill the picture", "Stand just far enough back for the whole tree to fit. The bigger it looks, the more LEDs a scan can tell apart.")
+                    tip("iphone.gen3", "Hold still", "Each scan takes a few seconds while the lights flash colors. Keep the phone still until it's done.")
                 }
                 .panelRow()
                 if model.demoCamera(for: target) != nil || PhoneCamera.isAvailable {
@@ -100,8 +101,8 @@ struct MapSetupSheet: View {
     }
 }
 
-/// The tree from above, with a phone at each place to stand: the front at the bottom, then walking to the right.
-struct SidesDiagram: View {
+/// The tree from above, with a phone at each of three places to stand across its front, at the bottom.
+struct ScanSpotsDiagram: View {
     var body: some View {
         ZStack {
             Circle()
@@ -115,8 +116,8 @@ struct SidesDiagram: View {
                         .fill(LinearGradient(colors: [Color(hex: 0x9CFFC9), Color(hex: 0x2FB872)], startPoint: .top, endPoint: .bottom))
                         .frame(width: 30, height: 36)
                 }
-            ForEach(0..<4) { i in
-                let angle = Double.pi / 2 - Double(i) * .pi / 2
+            ForEach(0..<3) { i in
+                let angle = Double.pi / 2 + [0, -0.7, 0.7][i]
                 VStack(spacing: 2) {
                     Image(systemName: "iphone.gen3")
                         .font(.system(size: 22))
@@ -129,7 +130,7 @@ struct SidesDiagram: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel("Stand in front of the tree, then walk around it to the right")
+        .accessibilityLabel("Stand anywhere you can see the tree, then a few steps to one side for each scan after")
     }
 }
 

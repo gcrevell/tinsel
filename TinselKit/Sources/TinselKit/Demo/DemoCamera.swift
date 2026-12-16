@@ -33,8 +33,9 @@ public struct DemoCamera: MappingCamera {
     static let turns = [0.0, 35, -35, 70, -70, 105, -105, 140, -140, 180]
     let frames: DemoFrames
     let hosts: [String]
-    /// The camera waits for its lights' next frames itself.
-    public let settle = Duration.zero
+    /// The camera waits for its lights' next frames itself. This only paces it like the phone's camera, so a scan
+    /// takes about as long as a real one.
+    public let settle = Duration.milliseconds(150)
     public let fieldOfView = 2 * atan(0.5 / focalLength) * 180 / .pi
 
     public func photo(scan: Int) async throws -> Photo {

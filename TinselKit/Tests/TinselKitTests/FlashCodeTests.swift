@@ -46,7 +46,7 @@ struct FlashCodeTests {
     @Test func lightsEveryLEDOffThenRedGreenAndBlueThenEachFrameOfItsCode() {
         let code = FlashCode(ledCount: 5)
         let frames = code.frames(level: 90)
-        #expect(frames.count == 4 + code.length)
+        #expect(frames.count == code.photoCount)
         #expect(frames[0] == [UInt8](repeating: 0, count: 15))
         #expect(frames[1] == Array([[UInt8]](repeating: [90, 0, 0], count: 5).joined()))
         #expect(frames[2] == Array([[UInt8]](repeating: [0, 90, 0], count: 5).joined()))

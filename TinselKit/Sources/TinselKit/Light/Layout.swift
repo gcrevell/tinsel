@@ -22,16 +22,19 @@ public struct Layout: Codable, Sendable, Equatable {
         self.coordinates = coordinates
     }
 
-    /// Whether the layout says where each LED really is in 3D, rather than a line or a guess.
+    /// Whether the layout says where each LED really is, flat or in 3D, rather than a line or a guess.
     public var isMapped: Bool {
-        source == "3d" && synthesized != true
+        (source == "2d" || source == "3d") && synthesized != true
     }
+
+    public var hasDepth: Bool { source == "3d" }
 }
 
 extension Light {
-    /// Replaces where the light thinks each LED is: x and z from -1 to 1, y from 0 at the floor to 1 at the top.
-    public func setLayout(_ coordinates: [Layout.Point], ledCount: Int) async throws {
-        try await setLayout(Layout(source: "3d", synthesized: false, coordinates: coordinates), ledCount: ledCount)
+    /// Replaces where the light thinks each LED is: x and z from -1 to 1, y from 0 at the floor to 1 at the top. A
+    /// flat layout has z 0 throughout.
+    public func setLayout(_ coordinates: [Layout.Point], ledCount: Int, isFlat: Bool = false) async throws {
+        try await setLayout(Layout(source: isFlat ? "2d" : "3d", synthesized: false, coordinates: coordinates), ledCount: ledCount)
     }
 
     /// Writes `layout` as it is, such as a copy kept from before the light was mapped.

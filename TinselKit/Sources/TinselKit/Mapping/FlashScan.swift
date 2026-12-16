@@ -18,7 +18,7 @@ extension Mapping {
     /// red, green and blue, and the camera is followed as it drifts. A spot whose colors spell no LED's code is left
     /// out, and of two that spell the same LED's, like an LED and its reflection, the brighter is kept.
     public static func spots(in photos: [Photo], of code: FlashCode) -> [Spot?] {
-        precondition(photos.count == 4 + code.length, "\(photos.count) photos of a scan that takes \(4 + code.length)")
+        precondition(photos.count == code.photoCount, "\(photos.count) photos of a scan that takes \(code.photoCount)")
         let (dark, lit) = (photos[0], Array(photos.dropFirst()))
         let (width, height) = (dark.width, dark.height)
         let glows = lit.map { glow(of: $0, since: dark) }
