@@ -21,6 +21,19 @@ final class ControlTests: XCTestCase {
         XCTAssert(waitUntil(app.switches["Window"], is: "1"))
     }
 
+    func testListsAGroupsLightsAndWhichOnesAnswer() {
+        let app = XCUIApplication.demo(unplugging: ["demo-tree-right"])
+        app.staticTexts["Christmas Tree"].tap()
+        XCTAssert(app.images["Offline"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        let right = app.cells.containing(.staticText, identifier: "demo-tree-right · 400 LEDs")
+        XCTAssert(right.staticTexts["Tree Right"].waitForExistence(timeout: 5), "The tree's page doesn't list Tree Right.")
+        XCTAssert(right.staticTexts["Offline"].exists, "Tree Right isn't shown offline.")
+        let left = app.cells.containing(.staticText, identifier: "demo-tree-left · 400 LEDs")
+        XCTAssert(left.staticTexts["Online"].exists, "Tree Left isn't shown online.")
+        keepScreenshot("group-members")
+    }
+
     func testDimsAGroupAndKeepsItsBrightnessOnceOff() {
         let app = XCUIApplication.demo()
         app.staticTexts["Christmas Tree"].tap()

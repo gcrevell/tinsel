@@ -48,6 +48,9 @@ struct ControlView: View {
                 Text("Built into the lights.")
             }
             .panelRow()
+            if case .group(let id) = target {
+                GroupMembers(id: id)
+            }
         }
         .themedListBackground()
         .navigationTitle(model.name(of: target))
