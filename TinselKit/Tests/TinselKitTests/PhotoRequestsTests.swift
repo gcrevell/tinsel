@@ -3,7 +3,7 @@ import Testing
 @testable import TinselKit
 
 struct PhotoRequestsTests {
-    func frame(_ value: UInt8) -> LumaImage { LumaImage(width: 1, height: 1, pixels: [value]) }
+    func frame(_ value: UInt8) -> Photo { Photo(width: 1, height: 1, pixels: [value, value, value]) }
 
     @Test func answersWithTheFirstFrameTakenAfterTheRequest() async throws {
         let requests = PhotoRequests()
@@ -16,7 +16,7 @@ struct PhotoRequestsTests {
                 return frame(UInt8(time * 10))
             }
         }
-        #expect(try await photo.value.pixels == [20])
+        #expect(try await photo.value.pixels == [20, 20, 20])
         #expect(made == [20])
     }
 

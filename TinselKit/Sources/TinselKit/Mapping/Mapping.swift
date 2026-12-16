@@ -1,4 +1,5 @@
 import Foundation
+import simd
 
 /// Where one LED showed up in a photo, in image heights from the top left, and how much brighter it made that spot.
 public struct Spot: Sendable, Equatable {
@@ -13,135 +14,170 @@ public struct Spot: Sendable, Equatable {
     }
 }
 
-/// The side of the tree a photo was taken from, walking around it to the right.
-public enum Side: Int, Sendable, CaseIterable {
-    case front = 0, right = 90, back = 180, left = 270
-
-    var name: String { "\(self)" }
-}
-
+/// The LEDs one scan found, from wherever the camera was.
 public struct MappingView: Sendable {
-    public var side: Side
-    /// The guide line the trunk was lined up with, in image heights from the left.
+    /// How far the lens is from the photo, in image heights.
+    public var focalLength: Double
+    /// The middle of the photo, in image heights from the left.
     public var center: Double
     /// One for each LED in the group, nil where it wasn't found.
     public var spots: [Spot?]
+    /// Which way was down during the scan, as a unit vector right, down and ahead in its photos, or nil where the
+    /// camera couldn't tell.
+    public var down: SIMD3<Double>?
 
-    public init(side: Side, center: Double, spots: [Spot?]) {
-        self.side = side
+    public init(focalLength: Double, center: Double, spots: [Spot?], down: SIMD3<Double>? = nil) {
+        self.focalLength = focalLength
         self.center = center
         self.spots = spots
+        self.down = down
+    }
+
+    /// The ray from the camera to each spot, as its slope: right and down per step ahead.
+    var rays: [SIMD2<Double>?] {
+        spots.map { $0.map { SIMD2($0.x - center, $0.y - 0.5) / focalLength } }
     }
 }
 
+/// A light's or group's layout worked out from the scans `capture` found, before it's saved.
+public struct MappedLayout: Sendable {
+    public var points: [Layout.Point]
+    /// The scan that saw each LED most clearly, or nil where none did and it went between its neighbors.
+    public var seenBy: [Int?]
+    /// Whether the scans were all taken from about the same spot, so the layout has no depth.
+    public var isFlat: Bool
+
+    public var stage: [LEDPoint] { points.enumerated().map { LEDPoint(x: $1.x, y: $1.y, z: $1.z, index: $0) } }
+}
+
 public enum Mapping {
-    /// The group's layout: x and z from -1 to 1, y from 0 at the lowest LED to 1 at the highest. `wires` is each
-    /// light's LED count, in group order. An LED no photo found, or found far from both its neighbors, goes between
-    /// its neighbors on the same wire.
-    public static func layout(from views: [MappingView], wires: [Int]) throws -> [Layout.Point] {
+    /// The group's layout from scans taken anywhere around it: y from 0 at the lowest LED to 1 at the highest, and x
+    /// and z to the right and toward where the first scan was taken, scaled alike to fit -1 to 1. Where each scan was
+    /// taken is worked out from the LEDs they share, and each LED two scans saw from far enough apart is placed where
+    /// their rays to it meet. An LED one scan saw goes on its ray, as far along as its neighbors on the wire are, and
+    /// one no scan saw goes between them. Scans from about the same spot make a flat layout. `wires` is each light's
+    /// LED count, in group order.
+    public static func layout(from views: [MappingView], wires: [Int]) throws -> MappedLayout {
         let count = wires.reduce(0, +)
-        guard Set(views.map(\.side)).count >= 2 else { throw LightError("Map at least two sides of the tree") }
-        for view in views where view.spots.count != count {
-            throw LightError("The \(view.side.name) photos have \(view.spots.count) LEDs, not the group's \(count)")
+        guard !views.isEmpty else { throw LightError("Scan the tree at least once to map it") }
+        for (n, view) in views.enumerated() where view.spots.count != count {
+            throw LightError("Scan \(n + 1) has \(view.spots.count) LEDs, not the group's \(count)")
         }
-        var heights = [[Estimate]](repeating: [], count: count)
-        var xs = heights, zs = heights
-        for view in views.map({ droppingStrays(from: $0, wires: wires) }) {
-            let (scale, offset) = try heightFit(of: view, to: heights.map(average))
-            let acrossFrontAndBack = view.side == .front || view.side == .back
-            let sign: Double = view.side == .front || view.side == .left ? 1 : -1
-            var across = view.spots.map { $0.map { sign * scale * ($0.x - view.center) } }
-            let earlier = (acrossFrontAndBack ? xs : zs).map(average)
-            let shifts = zip(earlier, across).compactMap { old, new in old.flatMap { old in new.map { old - $0 } } }
-            if shifts.count >= 3 {
-                let shift = shifts.sorted()[shifts.count / 2]
-                across = across.map { $0.map { $0 + shift } }
-            }
-            for (i, spot) in view.spots.enumerated() {
-                guard let spot, let value = across[i] else { continue }
-                heights[i].append(Estimate(value: offset - scale * spot.y, weight: spot.strength))
-                if acrossFrontAndBack {
-                    xs[i].append(Estimate(value: value, weight: spot.strength))
-                } else {
-                    zs[i].append(Estimate(value: value, weight: spot.strength))
-                }
-            }
-        }
-        let y = try filled(heights.map(average), wires: wires, from: "any side")
-        let x = try filled(xs.map(average), wires: wires, from: "the front or back")
-        let z = try filled(zs.map(average), wires: wires, from: "the left or right")
-        return zip(zip(normalized(x, -1, 1), normalized(y, 0, 1)), normalized(z, -1, 1)).map {
-            Layout.Point(x: $0.0, y: $0.1, z: $1)
-        }
-    }
-
-    /// The side that saw each LED most clearly, leaving out strays as `layout` does, or nil where no side saw it.
-    public static func clearestSides(of views: [MappingView], wires: [Int]) -> [Side?] {
         let views = views.map { droppingStrays(from: $0, wires: wires) }
-        return (0..<wires.reduce(0, +)).map { led in
-            views.compactMap { view in view.spots[led].map { (side: view.side, strength: $0.strength) } }
-                .max { $0.strength < $1.strength }?.side
+        let rays = views.map(\.rays)
+        let found = try reconstruction(of: rays)
+        let places = if let found {
+            upright(
+                onRays(droppingStrays(from: found.points, wires: wires, gap: strayGapInSpace), rays: rays, poses: found.poses, wires: wires),
+                poses: found.poses, downs: views.map(\.down))
+        } else {
+            try upright(flat(rays), down: views[0].down)
         }
-    }
-
-    /// The scale and offset that best line this view's heights up with those found from earlier views.
-    private static func heightFit(of view: MappingView, to earlier: [Double?]) throws -> (Double, Double) {
-        guard earlier.contains(where: { $0 != nil }) else { return (1, 0) }
-        let pairs = zip(view.spots, earlier).compactMap { spot, height in
-            spot.flatMap { spot in height.map { (seen: -spot.y, known: $0, weight: spot.strength) } }
-        }
-        guard pairs.count >= 3 else {
-            throw LightError(
-                "The \(view.side.name) photos found only \(pairs.count) of the LEDs found from other sides. "
-                    + "Map that side again with the whole tree in view.")
-        }
-        let total = pairs.reduce(0) { $0 + $1.weight }
-        let meanSeen = pairs.reduce(0) { $0 + $1.seen * $1.weight } / total
-        let meanKnown = pairs.reduce(0) { $0 + $1.known * $1.weight } / total
-        let covariance = pairs.reduce(0) { $0 + $1.weight * ($1.seen - meanSeen) * ($1.known - meanKnown) }
-        let variance = pairs.reduce(0) { $0 + $1.weight * ($1.seen - meanSeen) * ($1.seen - meanSeen) }
-        let scale = covariance / variance
-        guard scale.isFinite, scale > 0 else {
-            throw LightError(
-                "The \(view.side.name) photos don't line up with the others. "
-                    + "Map that side again, holding the camera at the same height.")
-        }
-        return (scale, meanKnown - scale * meanSeen)
-    }
-
-    private static func filled(_ values: [Double?], wires: [Int], from sides: String) throws -> [Double] {
+        let placed = filled(places, wires: wires)
         var start = 0
-        return try wires.enumerated().flatMap { n, size in
-            let wire = Array(values[start..<start + size])
-            start += size
-            let known = wire.indices.filter { wire[$0] != nil }
-            guard let first = known.first, let last = known.last else {
+        for (light, size) in wires.enumerated() {
+            guard placed[start] != nil else {
                 throw LightError(
-                    "No LEDs on light \(n + 1) of \(wires.count) were found from \(sides). "
-                        + "Map again in a darker room, with the whole light in view.")
+                    "No scan found any LEDs on light \(light + 1) of \(wires.count). "
+                        + "Scan again in a darker room, with the whole light in view.")
             }
-            var out = wire.map { $0 ?? 0 }
-            for i in 0..<first { out[i] = out[first] }
-            for i in last..<size { out[i] = out[last] }
+            start += size
+        }
+        let points = placed.map { $0! }
+        let (xs, ys, zs) = (points.map(\.x), points.map(\.y), points.map(\.z))
+        let bottom = SIMD3((xs.min()! + xs.max()!) / 2, ys.min()!, (zs.min()! + zs.max()!) / 2)
+        let height = ys.max()! - ys.min()!
+        let reach = max(xs.max()! - xs.min()!, zs.max()! - zs.min()!) / 2
+        return MappedLayout(
+            points: points.map { point in
+                let from = point - bottom
+                return Layout.Point(x: reach > 0 ? from.x / reach : 0, y: height > 0 ? from.y / height : 0.5, z: reach > 0 ? from.z / reach : 0)
+            },
+            seenBy: clearestScans(of: views, count: count),
+            isFlat: found == nil)
+    }
+
+    /// The scan that saw each LED most clearly, leaving out strays as `layout` does, or nil where no scan saw it.
+    public static func clearestScans(of views: [MappingView], wires: [Int]) -> [Int?] {
+        clearestScans(of: views.map { droppingStrays(from: $0, wires: wires) }, count: wires.reduce(0, +))
+    }
+
+    private static func clearestScans(of views: [MappingView], count: Int) -> [Int?] {
+        (0..<count).map { led in
+            views.indices.compactMap { view in views[view].spots[led].map { (view: view, strength: $0.strength) } }
+                .max { $0.strength < $1.strength }?.view
+        }
+    }
+
+    /// Each LED's ray from the first scan, or where another scan's ray to it falls in the first scan's photo, for
+    /// scans taken from about the same spot, or of something flat.
+    static func flat(_ rays: [[SIMD2<Double>?]]) throws -> [SIMD2<Double>?] {
+        var places = rays[0]
+        for view in rays.indices.dropFirst() {
+            let leds = rays[0].indices.filter { rays[0][$0] != nil && rays[view][$0] != nil }
+            let pairs = leds.map { (rays[view][$0]!, rays[0][$0]!) }
+            let agreed = pairs.count < minimumShared ? [] : consensus(pairs, sampling: 4) { sample in
+                let h = homography(sample)
+                return { length(carried($0.0, by: h) - $0.1) }
+            }
+            guard agreed.count >= minimumShared else {
+                throw LightError(
+                    "Scan \(view + 1) shares too few LEDs with scan 1. "
+                        + "Remove it and scan again from nearer where you took the others.")
+            }
+            let carry = homography(agreed.map { pairs[$0] })
+            for led in places.indices where places[led] == nil {
+                places[led] = rays[view][led].map { carried($0, by: carry) }
+            }
+        }
+        return places
+    }
+
+    /// `rays` from the first scan turned so down in its photos points straight down, where it's known, and y is up.
+    static func upright(_ rays: [SIMD2<Double>?], down: SIMD3<Double>?) -> [SIMD3<Double>?] {
+        let across = down.map { SIMD2($0.x, $0.y) }
+        let level = across.flatMap { length($0) > 0.5 ? normalize($0) : nil } ?? SIMD2(0, 1)
+        return rays.map { $0.map { SIMD3(level.y * $0.x - level.x * $0.y, -(level.x * $0.x + level.y * $0.y), 0) } }
+    }
+
+    /// `points`, with each LED that has none but some scan saw put on the ray of the scan that saw it nearest to where
+    /// its neighbors on the wire are, as far along as they are.
+    static func onRays(_ points: [SIMD3<Double>?], rays: [[SIMD2<Double>?]], poses: [Pose], wires: [Int]) -> [SIMD3<Double>?] {
+        let between = filled(points, wires: wires)
+        let known = points.compactMap { $0 }
+        let typical = poses.map { pose in
+            let depths = known.map(pose.depth).filter { $0 > 0 }.sorted()
+            return depths.isEmpty ? 1 : depths[depths.count / 2]
+        }
+        return points.indices.map { led in
+            if let point = points[led] { return point }
+            let candidates = poses.indices.compactMap { view -> SIMD3<Double>? in
+                guard let ray = rays[view][led] else { return nil }
+                let (pose, direction) = (poses[view], poses[view].rotation.transpose * SIMD3(ray, 1))
+                let along = between[led].map { dot($0 - pose.center, direction) / length_squared(direction) } ?? 0
+                return pose.center + (along > 0 ? along : typical[view]) * direction
+            }
+            guard let near = between[led] else { return candidates.first }
+            return candidates.min { length($0 - near) < length($1 - near) }
+        }
+    }
+
+    /// `places`, with each missing one put between its nearest neighbors on the same wire, or beside the nearest one
+    /// at either end. A wire with none stays empty.
+    static func filled<Place: SIMD>(_ places: [Place?], wires: [Int]) -> [Place?] where Place.Scalar == Double {
+        var start = 0
+        return wires.flatMap { size in
+            defer { start += size }
+            let wire = Array(places[start..<start + size])
+            let known = wire.indices.filter { wire[$0] != nil }
+            guard let first = known.first, let last = known.last else { return wire }
+            var out = wire
+            for i in 0..<first { out[i] = wire[first] }
+            for i in last..<size { out[i] = wire[last] }
             for (a, b) in zip(known, known.dropFirst()) where b > a + 1 {
-                for i in a + 1..<b { out[i] = out[a] + (out[b] - out[a]) * Double(i - a) / Double(b - a) }
+                for i in a + 1..<b { out[i] = wire[a]! + (wire[b]! - wire[a]!) * Place(repeating: Double(i - a) / Double(b - a)) }
             }
             return out
         }
     }
-
-    private static func normalized(_ values: [Double], _ low: Double, _ high: Double) -> [Double] {
-        guard let min = values.min(), let max = values.max(), max > min else { return values.map { _ in (low + high) / 2 } }
-        return values.map { low + ($0 - min) / (max - min) * (high - low) }
-    }
-}
-
-private struct Estimate {
-    var value: Double
-    var weight: Double
-}
-
-private func average(_ estimates: [Estimate]) -> Double? {
-    let total = estimates.reduce(0) { $0 + $1.weight }
-    return total > 0 ? estimates.reduce(0) { $0 + $1.value * $1.weight } / total : nil
 }

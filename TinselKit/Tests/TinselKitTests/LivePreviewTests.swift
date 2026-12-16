@@ -37,7 +37,8 @@ struct LivePreviewTests {
         let live = try LivePreview(port: receiver.port, modeCheckInterval: .milliseconds(20))
         try await live.show(fps: 24, [LiveFrames(light: light, frames: frames)])
         await fake.set(mode: "movie")
-        try await Task.sleep(for: .milliseconds(200))
+        let deadline = ContinuousClock.now + .seconds(5)
+        while await fake.mode != "rt", ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
         #expect(await fake.mode == "rt")
         try await live.stop()
     }

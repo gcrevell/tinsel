@@ -14,7 +14,7 @@ final class ShownFrames: PacketSender {
     func count(_ host: String) -> Int { frames.withLock { $0[host]?.count ?? 0 } }
 }
 
-/// Sees each lit LED of the group as a bright square on a grid, four to a row. It waits for a frame sent after
+/// Sees each lit LED of the group as a square of its color on a grid, four to a row. It waits for a frame sent after
 /// it was asked, so it needs no time to settle.
 final class GridCamera: MappingCamera {
     let shown: ShownFrames
@@ -22,6 +22,7 @@ final class GridCamera: MappingCamera {
     let failing: Int?
     let taken = Mutex(0)
     let settle = Duration.zero
+    let fieldOfView = 60.0
 
     init(shown: ShownFrames, hosts: [String], failingOn photo: Int? = nil) {
         (self.shown, self.hosts, failing) = (shown, hosts, photo)
@@ -29,7 +30,7 @@ final class GridCamera: MappingCamera {
 
     static func center(of led: Int) -> (x: Int, y: Int) { (4 + led % 4 * 7, 4 + led / 4 * 7) }
 
-    func photo(from side: Side) async throws -> LumaImage {
+    func photo(scan: Int) async throws -> Photo {
         let number = taken.withLock { $0 += 1; return $0 }
         if number == failing { throw LightError("The camera stopped") }
         let before = hosts.map(shown.count)
@@ -37,12 +38,16 @@ final class GridCamera: MappingCamera {
             try await Task.sleep(for: .milliseconds(2))
         }
         let bytes = hosts.flatMap { host in shown.frames.withLock { $0[host]!.bytes } }
-        var pixels = [UInt8](repeating: 10, count: 32 * 32)
-        for led in 0..<bytes.count / 3 where bytes[led * 3] > 0 {
+        var pixels = [UInt8](repeating: 10, count: 32 * 32 * 3)
+        for led in 0..<bytes.count / 3 {
             let (x, y) = Self.center(of: led)
-            for dy in -1...1 { for dx in -1...1 { pixels[(y + dy) * 32 + x + dx] = 210 } }
+            for dy in -1...1 {
+                for dx in -1...1 {
+                    for channel in 0..<3 { pixels[((y + dy) * 32 + x + dx) * 3 + channel] = UInt8(min(255, 10 + Int(bytes[led * 3 + channel]) * 3 / 2)) }
+                }
+            }
         }
-        return LumaImage(width: 32, height: 32, pixels: pixels)
+        return Photo(width: 32, height: 32, pixels: pixels)
     }
 }
 
@@ -63,15 +68,15 @@ struct MappingCaptureTests {
         return model
     }
 
-    @Test func findsEachLEDOfAGroupFromOneSide() async throws {
+    @Test func findsEachLEDOfAGroupFromTheColorsItFlashes() async throws {
         let model = try await model()
-        var photographed: [Int] = []
+        var photographed: [[Int]] = []
         let view = try await model.capture(
-            .group(tree.id), from: .right, with: GridCamera(shown: shown, hosts: ["first", "second"])
-        ) { photographed.append($0.spots.count) }
-        #expect(view.side == .right)
+            .group(tree.id), scan: 1, with: GridCamera(shown: shown, hosts: ["first", "second"])
+        ) { photographed.append([$0, $1]) }
         #expect(view.center == 0.5)
-        #expect(photographed == Array(1...8))
+        #expect(abs(view.focalLength - 0.5 / tan(.pi / 6)) < 1e-9)
+        #expect(photographed == (1...9).map { [$0, 9] })
         for (led, spot) in view.spots.enumerated() {
             let (x, y) = GridCamera.center(of: led)
             #expect(abs(spot!.x - (Double(x) + 0.5) / 32) < 0.001, "LED \(led)")
@@ -83,26 +88,26 @@ struct MappingCaptureTests {
         #expect(await second.mode == "movie")
     }
 
-    @Test func remembersWhatTheLightsPlayedBeforeTheFirstSide() async throws {
+    @Test func remembersWhatTheLightsPlayedBeforeTheFirstScan() async throws {
         let model = try await model()
         await first.set(mode: "effect")
         let camera = GridCamera(shown: shown, hosts: ["first", "second"])
-        let front = try await model.capture(.group(tree.id), from: .front, with: camera)
-        try await model.showUnmapped(.group(tree.id), after: [front])
-        _ = try await model.capture(.group(tree.id), from: .right, with: camera)
+        let view = try await model.capture(.group(tree.id), scan: 0, with: camera)
+        try await model.showUnmapped(.group(tree.id), after: [view])
+        _ = try await model.capture(.group(tree.id), scan: 1, with: camera)
         try await model.endMapping()
         #expect(await first.mode == "effect")
         #expect(await second.mode == "movie")
     }
 
-    @Test func lightsTheLEDsNoSideFoundInRed() async throws {
+    @Test func lightsTheLEDsNoScanFoundInRed() async throws {
         let model = try await model()
         let grid = (0..<8).map { Spot(x: Double($0 % 4) / 10, y: Double($0 / 4) / 10) }
-        var front = MappingView(side: .front, center: 0.5, spots: grid)
-        var right = MappingView(side: .right, center: 0.5, spots: grid)
-        front.spots[1] = nil
-        (front.spots[6], right.spots[6]) = (nil, nil)
-        try await model.showUnmapped(.group(tree.id), after: [front, right])
+        var near = MappingView(focalLength: 1, center: 0.5, spots: grid)
+        var aside = MappingView(focalLength: 1, center: 0.5, spots: grid)
+        near.spots[1] = nil
+        (near.spots[6], aside.spots[6]) = (nil, nil)
+        try await model.showUnmapped(.group(tree.id), after: [near, aside])
         while shown.count("first") == 0 || shown.count("second") == 0 { try await Task.sleep(for: .milliseconds(2)) }
         let (off, red): ([UInt8], [UInt8]) = ([0, 0, 0], [255, 0, 0])
         #expect(shown.frames.withLock { $0["first"]!.bytes } == off + off + off + off)
@@ -123,7 +128,7 @@ struct MappingCaptureTests {
         #expect(await first.mode == "movie")
     }
 
-    @Test func lightsEveryLEDBeforeTheFirstSide() async throws {
+    @Test func lightsEveryLEDBeforeTheFirstScan() async throws {
         let model = try await model()
         try await model.showUnmapped(.group(tree.id), after: [])
         while shown.count("first") == 0 { try await Task.sleep(for: .milliseconds(2)) }
@@ -131,35 +136,35 @@ struct MappingCaptureTests {
         try await model.endMapping()
     }
 
-    @Test func waitsForProgressBeforeTheNextLED() async throws {
+    @Test func waitsForProgressBeforeTheNextPhoto() async throws {
         let model = try await model()
         let camera = GridCamera(shown: shown, hosts: ["first", "second"])
         var photosWhileWaiting: [Int] = []
-        _ = try await model.capture(.group(tree.id), from: .front, with: camera) { _ in
+        _ = try await model.capture(.group(tree.id), scan: 0, with: camera) { _, _ in
             let before = camera.taken.withLock { $0 }
             try? await Task.sleep(for: .milliseconds(20))
             photosWhileWaiting.append(camera.taken.withLock { $0 } - before)
         }
-        #expect(photosWhileWaiting == Array(repeating: 0, count: 8))
+        #expect(photosWhileWaiting == Array(repeating: 0, count: 9))
     }
 
     @Test func putsTheLightsBackAfterTheCameraFails() async throws {
         let model = try await model()
         let camera = GridCamera(shown: shown, hosts: ["first", "second"], failingOn: 3)
         await #expect(throws: LightError("The camera stopped")) {
-            try await model.capture(.group(tree.id), from: .front, with: camera)
+            try await model.capture(.group(tree.id), scan: 0, with: camera)
         }
         try await model.endMapping()
         #expect(await first.mode == "movie")
         #expect(await second.mode == "movie")
     }
 
-    @Test func putsTheLightsBackAfterACanceledSide() async throws {
+    @Test func putsTheLightsBackAfterACanceledScan() async throws {
         let model = try await model()
         let camera = GridCamera(shown: shown, hosts: ["first", "second"])
         let capturing = Task {
-            try await model.capture(.group(tree.id), from: .front, with: camera) { view in
-                if view.spots.count == 2 { withUnsafeCurrentTask { $0?.cancel() } }
+            try await model.capture(.group(tree.id), scan: 0, with: camera) { taken, _ in
+                if taken == 2 { withUnsafeCurrentTask { $0?.cancel() } }
             }
         }
         await #expect(throws: CancellationError.self) { try await capturing.value }
@@ -168,10 +173,10 @@ struct MappingCaptureTests {
         #expect(await second.mode == "movie")
     }
 
-    @Test func stopsWhenThePhotosTurnPartwayThroughASide() async throws {
+    @Test func stopsWhenThePhotosTurnPartwayThroughAScan() async throws {
         let model = try await model()
-        await #expect(throws: LightError("The camera turned partway through the side. Hold it the same way, then try again.")) {
-            try await model.capture(.group(tree.id), from: .front, with: TurningCamera())
+        await #expect(throws: LightError("The camera turned partway through the scan. Hold it the same way, then try again.")) {
+            try await model.capture(.group(tree.id), scan: 0, with: TurningCamera())
         }
         try await model.endMapping()
         #expect(await first.mode == "movie")
@@ -184,7 +189,7 @@ struct MappingCaptureTests {
         let old = ["first": await first.layout, "second": await second.layout]
         let views = spiralViews
         try await model.saveLayout(try await model.layout(from: views, for: .group(tree.id)), for: .group(tree.id))
-        let map = try Mapping.layout(from: views, wires: [4, 4])
+        let map = try Mapping.layout(from: views, wires: [4, 4]).points
         #expect(await first.layout == Layout(source: "3d", synthesized: false, coordinates: Array(map[..<4])))
         #expect(await second.layout == Layout(source: "3d", synthesized: false, coordinates: Array(map[4...])))
         #expect(model.layouts["first"] == (await first.layout))
@@ -237,11 +242,11 @@ struct MappingCaptureTests {
         #expect(await first.layout == before)
     }
 
-    /// The tree's 8 LEDs in a spiral, seen from the front and the right.
+    /// The tree's 8 LEDs in a spiral, seen from in front.
     var spiralViews: [MappingView] {
-        [Side.front, .right].map { side in
-            MappingView(side: side, center: 60.0 / 160, spots: DemoLights.spiral(count: 8, turn: 0).map { DemoCamera.spot(of: $0, from: side) })
-        }
+        let center = Double(DemoCamera.width) / 2 / Double(DemoCamera.height)
+        let spots = DemoLights.spiral(count: 8, turn: 0).map { DemoCamera.spot(of: $0, from: DemoCamera.pose(scan: 0)) }
+        return [MappingView(focalLength: DemoCamera.focalLength, center: center, spots: spots)]
     }
 }
 
@@ -249,10 +254,11 @@ struct MappingCaptureTests {
 final class TurningCamera: MappingCamera {
     let taken = Mutex(0)
     let settle = Duration.zero
+    let fieldOfView = 60.0
 
-    func photo(from side: Side) async throws -> LumaImage {
+    func photo(scan: Int) async throws -> Photo {
         let first = taken.withLock { $0 += 1; return $0 == 1 }
-        return LumaImage(width: first ? 2 : 4, height: first ? 4 : 2, pixels: Array(repeating: 10, count: 8))
+        return Photo(width: first ? 2 : 4, height: first ? 4 : 2, pixels: Array(repeating: 10, count: 24))
     }
 }
 

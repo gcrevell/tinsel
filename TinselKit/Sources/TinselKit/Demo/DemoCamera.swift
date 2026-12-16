@@ -1,5 +1,6 @@
 import Foundation
 import Synchronization
+import simd
 
 /// The demo's realtime frames, kept so its camera can see which LEDs are lit.
 final class DemoFrames: PacketSender {
@@ -23,57 +24,73 @@ final class DemoFrames: PacketSender {
     func frame(of host: String) -> [UInt8] { sent.withLock { $0[host]?.frame ?? [] } }
 }
 
-/// Stands in for the camera in the demo. It sees where the demo lights really are from each side of the tree,
-/// with each LED as bright as the last frame its light was sent, except those on the far side of the tree.
+/// Stands in for the camera in the demo. It sees the demo lights where they really are, as a tree twice as tall as
+/// their layouts, from in front of it for the first scan and a little further around one side or the other for each
+/// scan after. Each LED shows the color of the last frame its light was sent, except those on the far side of the tree.
 public struct DemoCamera: MappingCamera {
-    static let (width, height, scale, ground) = (120, 160, 54.0, 110.0)
+    static let (width, height, focalLength) = (360, 640, 0.75)
+    /// How far around from the front, in degrees, each scan is taken from, before they start over.
+    static let turns = [0.0, 35, -35, 70, -70, 105, -105, 140, -140, 180]
     let frames: DemoFrames
     let hosts: [String]
     /// The camera waits for its lights' next frames itself.
     public let settle = Duration.zero
+    public let fieldOfView = 2 * atan(0.5 / focalLength) * 180 / .pi
 
-    public func photo(from side: Side) async throws -> LumaImage {
+    public func photo(scan: Int) async throws -> Photo {
         for (host, sent) in zip(hosts, hosts.map(frames.packets)) {
             let fragments = (DemoLights.places[host, default: []].count * 3 - 1) / Realtime.fragmentSize + 1
             while frames.packets(to: host) < sent + 2 * fragments {
                 try await Task.sleep(for: .milliseconds(5))
             }
         }
-        return Self.photo(of: Dictionary(uniqueKeysWithValues: hosts.map { ($0, frames.frame(of: $0)) }), from: side)
+        return Self.photo(of: Dictionary(uniqueKeysWithValues: hosts.map { ($0, frames.frame(of: $0)) }), scan: scan)
     }
 
-    /// What the camera sees from `side` while each light shows its frame in `frames`.
-    static func photo(of frames: [String: [UInt8]], from side: Side) -> LumaImage {
-        var pixels = [UInt8](repeating: 8, count: width * height)
+    /// Where the camera stands for `scan`, 3.4 m from the trunk and aimed at the middle of the tree.
+    static func pose(scan: Int) -> Pose {
+        let angle = turns[scan % turns.count] * .pi / 180
+        let center = SIMD3(3.4 * sin(angle), 1.1, 3.4 * cos(angle))
+        let forward = normalize(SIMD3(0, 0.95, 0) - center)
+        let right = normalize(cross(forward, SIMD3(0, 1, 0)))
+        let rotation = simd_double3x3(rows: [right, cross(forward, right), forward])
+        return Pose(rotation: rotation, translation: -(rotation * center))
+    }
+
+    /// What the camera sees for `scan` while each light shows its frame in `frames`.
+    static func photo(of frames: [String: [UInt8]], scan: Int) -> Photo {
+        var pixels = [UInt8](repeating: 8, count: width * height * 3)
+        let pose = pose(scan: scan)
         for (host, frame) in frames {
-            for (led, place) in DemoLights.places[host, default: []].enumerated()
-            where led * 3 + 2 < frame.count && sees(place, from: side) {
-                let glow = frame[led * 3..<led * 3 + 3].max()!
-                let at = spot(of: place, from: side)
+            for (led, place) in DemoLights.places[host, default: []].enumerated() where led * 3 + 2 < frame.count {
+                guard let at = spot(of: place, from: pose) else { continue }
+                let color = frame[led * 3..<led * 3 + 3].map { UInt8(8 + min(247, Int($0) * 7 / 4)) }
                 let (x, y) = (Int(at.x * Double(height)), Int(at.y * Double(height)))
                 for py in max(y - 1, 0)...min(y + 1, height - 1) {
                     for px in max(x - 1, 0)...min(x + 1, width - 1) {
-                        pixels[py * width + px] = max(pixels[py * width + px], UInt8(8 + Int(glow) * 7 / 8))
+                        for channel in 0..<3 {
+                            let i = (py * width + px) * 3 + channel
+                            pixels[i] = max(pixels[i], color[channel])
+                        }
                     }
                 }
             }
         }
-        return LumaImage(width: width, height: height, pixels: pixels)
+        return Photo(width: width, height: height, pixels: pixels, down: pose.rotation * SIMD3(0, -1, 0))
     }
 
-    /// Whether `place` is near enough to `side` that the rest of the tree doesn't hide it.
-    static func sees(_ place: Layout.Point, from side: Side) -> Bool {
-        let angle = Double(side.rawValue) * .pi / 180
-        return place.x * sin(angle) + place.z * cos(angle) > -0.3
-    }
-
-    /// Where `place` shows up in a photo from `side`, looking straight at the tree.
-    static func spot(of place: Layout.Point, from side: Side) -> Spot {
-        let angle = Double(side.rawValue) * .pi / 180
-        let across = place.x * cos(angle) - place.z * sin(angle)
-        return Spot(
-            x: (Double(width) / 2 + scale * across) / Double(height),
-            y: (ground - scale * place.y) / Double(height))
+    /// Where `place` shows up in a photo taken from `pose`, or nil where it's out of the picture or the rest of the
+    /// tree hides it.
+    static func spot(of place: Layout.Point, from pose: Pose) -> Spot? {
+        let point = SIMD3(place.x, 2 * place.y, place.z)
+        let outward = SIMD3(place.x, 0, place.z)
+        guard length(outward) < 0.05 || dot(normalize(outward), normalize(pose.center - point)) > -0.3,
+            pose.depth(of: point) > 0
+        else { return nil }
+        let ray = pose.ray(to: point)
+        let spot = Spot(x: Double(width) / 2 / Double(height) + focalLength * ray.x, y: 0.5 + focalLength * ray.y)
+        guard (0..<Double(width) / Double(height)).contains(spot.x), (0..<1).contains(spot.y) else { return nil }
+        return spot
     }
 }
 
