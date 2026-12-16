@@ -19,7 +19,7 @@ struct ReconstructionTests {
     }
 
     func misfit(of tree: [SIMD3<Double>], _ shots: [Shot]) throws -> (rms: Double, worst: Double, count: Int) {
-        let found = try #require(try Mapping.reconstruction(of: rays(of: tree, shots)))
+        let found = try #require(Mapping.reconstruction(of: rays(of: tree, shots)))
         return TinselKitTests.misfit(found.points, tree)
     }
 
@@ -61,24 +61,24 @@ struct ReconstructionTests {
         #expect(found.rms < 0.01)
     }
 
-    @Test func findsNoDepthInScansFromOneSpot() throws {
+    @Test func findsNoDepthInScansFromOneSpot() {
         let shots = [SIMD3(0.0, 1, 0), SIMD3(0.3, 1.2, 0)].map { Shot(pose: standing(at: 0, distance: 2.5, height: 1.1, aim: $0, roll: 4)) }
-        #expect(try Mapping.reconstruction(of: rays(of: tree, shots)) == nil)
+        #expect(Mapping.reconstruction(of: rays(of: tree, shots)) == nil)
     }
 
-    @Test func findsNoDepthInSomethingFlat() throws {
+    @Test func findsNoDepthInSomethingFlat() {
         let wall = (0..<400).map { led -> SIMD3<Double> in
             let (column, row) = (Double(led % 20), Double(led / 20))
             return SIMD3(column / 10 - 1, row / 10, 0.002 * sin(Double(led)))
         }
         let shots = [-20.0, 20].map { Shot(pose: standing(at: $0, distance: 2.5, height: 1.0), hidesFarSide: false) }
-        #expect(try Mapping.reconstruction(of: rays(of: wall, shots)) == nil)
+        #expect(Mapping.reconstruction(of: rays(of: wall, shots)) == nil)
     }
 
     @Test(arguments: [0.01, nil])
     func turnsTheTreeUprightFacingTheFirstScan(downError: Double?) throws {
         let shots = arc.map { Shot(pose: $0, downError: downError) }
-        let found = try #require(try Mapping.reconstruction(of: rays(of: tree, shots)))
+        let found = try #require(Mapping.reconstruction(of: rays(of: tree, shots)))
         var dice = Dice(state: 2)
         let upright = Mapping.upright(found.points, poses: found.poses, downs: shots.map { down(from: $0, dice: &dice) })
         let pairs = zip(upright, tree).compactMap { u, t in u.map { ($0, t) } }

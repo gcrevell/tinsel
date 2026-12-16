@@ -145,27 +145,29 @@ struct MappingTests {
         }
     }
 
-    @Test func refusesAScanThatSharesTooFewLEDs() {
+    @Test func leavesOutAScanThatSharesTooFewLEDs() throws {
         var views = scans(of: front, from: [0, -35, 30])
         for i in 10..<400 { views[2].spots[i] = nil }
-        #expect(throws: LightError("Scan 3 shares too few LEDs with the other scans. Remove it and scan again from nearer where you took the others.")) {
-            try Mapping.layout(from: views, wires: wires)
-        }
+        let layout = try Mapping.layout(from: views, wires: wires)
+        #expect(layout.leftOut == [2])
+        #expect(try layout.points == Mapping.layout(from: Array(views[..<2]), wires: wires).points)
     }
 
-    @Test func refusesAScanThatDoesntLineUp() {
+    @Test func leavesOutAScanThatDoesntLineUp() throws {
         var views = scans(of: front, from: [0, -35, 30])
         views[2].spots = views[2].spots.map { $0.map { Spot(x: 2 * views[2].center - $0.x, y: $0.y) } }
-        #expect(throws: LightError("Scan 3 doesn't line up with the other scans. Remove it and scan again from nearer where you took the others.")) {
-            try Mapping.layout(from: views, wires: wires)
-        }
+        let layout = try Mapping.layout(from: views, wires: wires)
+        #expect(layout.leftOut == [2])
+        #expect(!layout.seenBy.contains(2))
+        #expect(try layout.points == Mapping.layout(from: Array(views[..<2]), wires: wires).points)
     }
 
-    @Test func refusesAFlatScanThatSharesTooFewLEDsWithTheFirst() {
+    @Test func leavesOutAFlatScanThatSharesTooFewLEDsWithTheFirst() throws {
         var views = [SIMD3(0.0, 1, 0), SIMD3(0.3, 1.2, 0)].map { scan(of: front, Shot(pose: standing(at: 0, distance: 2.5, height: 1.1, aim: $0))) }
         for i in 10..<400 { views[1].spots[i] = nil }
-        #expect(throws: LightError("Scan 2 shares too few LEDs with scan 1. Remove it and scan again from nearer where you took the others.")) {
-            try Mapping.layout(from: views, wires: wires)
-        }
+        let layout = try Mapping.layout(from: views, wires: wires)
+        #expect(layout.isFlat)
+        #expect(layout.leftOut == [1])
+        #expect(try layout.points == Mapping.layout(from: [views[0]], wires: wires).points)
     }
 }

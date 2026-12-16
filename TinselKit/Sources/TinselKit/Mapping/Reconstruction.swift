@@ -285,9 +285,9 @@ extension Mapping {
     /// Every scan's camera, and every LED two of them saw from far enough apart, in the frame of the camera of the
     /// first of the two scans it starts from. Nil when no two scans say how deep the tree is, being taken from about
     /// the same spot, or of something flat. Each scan after the first two is placed from the LEDs already placed it
-    /// saw, or else from a scan already placed that it shares enough LEDs with, and refused if it doesn't line up
-    /// with them.
-    static func reconstruction(of rays: [[SIMD2<Double>?]]) throws -> (poses: [Pose], points: [SIMD3<Double>?])? {
+    /// saw, or else from a scan already placed that it shares enough LEDs with, and left out, with no camera, if it
+    /// doesn't line up with them.
+    static func reconstruction(of rays: [[SIMD2<Double>?]]) -> (poses: [Pose?], points: [SIMD3<Double>?])? {
         let pairings = pairings(of: rays)
         guard let first = pairings.max(by: { $0.score < $1.score }) else { return nil }
         let a = first.first
@@ -297,8 +297,10 @@ extension Mapping {
         for led in first.agreed { (start[first.first][led], start[first.second][led]) = (rays[first.first][led], rays[first.second][led]) }
         var points = triangulated(start, poses)
         adjust(&poses, &points, rays: rays, holding: [a])
+        var leftOut: Set<Int> = []
+        func isOpen(_ view: Int) -> Bool { poses[view] == nil && !leftOut.contains(view) }
         while true {
-            let unplaced = rays.indices.filter { poses[$0] == nil }.map { view in
+            let unplaced = rays.indices.filter(isOpen).map { view in
                 (view: view, shared: zip(rays[view], points).count { $0 != nil && $1 != nil })
             }
             guard let next = unplaced.max(by: { $0.shared < $1.shared }) else { break }
@@ -306,16 +308,11 @@ extension Mapping {
             if next.shared >= minimumShared {
                 tries.append((next.view, { resection(rays[next.view], points: points, placed: poses.compactMap { $0 }) }))
             }
-            let bridges = pairings.filter { (poses[$0.first] == nil) != (poses[$0.second] == nil) }.sorted { $0.score > $1.score }
-            tries += bridges.map { bridge in
+            let bridges = pairings.filter { (poses[$0.first] != nil && isOpen($0.second)) || (poses[$0.second] != nil && isOpen($0.first)) }
+            tries += bridges.sorted { $0.score > $1.score }.map { bridge in
                 let partner = poses[bridge.first] == nil ? bridge.second : bridge.first
                 let view = partner == bridge.first ? bridge.second : bridge.first
                 return (view, { relativeResection(bridge, partner: partner, rays: rays, poses: poses, points: points) })
-            }
-            guard !tries.isEmpty else {
-                throw LightError(
-                    "Scan \(next.view + 1) shares too few LEDs with the other scans. "
-                        + "Remove it and scan again from nearer where you took the others.")
             }
             let placing = tries.lazy.compactMap { view, pose -> ([Pose?], [SIMD3<Double>?])? in
                 var (triedPoses, triedPoints) = (poses, points)
@@ -324,23 +321,18 @@ extension Mapping {
                 adjust(&triedPoses, &triedPoints, rays: rays, holding: [a])
                 return linesUp(triedPoses, triedPoints, rays: rays) ? (triedPoses, triedPoints) : nil
             }.first
-            guard let placing else {
-                throw LightError(
-                    "Scan \(next.view + 1) doesn't line up with the other scans. "
-                        + "Remove it and scan again from nearer where you took the others.")
-            }
-            (poses, points) = placing
+            if let placing { (poses, points) = placing } else { leftOut.insert(next.view) }
         }
         var kept = rays
         for view in rays.indices {
             for led in rays[view].indices {
-                guard let ray = rays[view][led], let point = points[led] else { continue }
-                if length(poses[view]!.ray(to: point) - ray) > strayRay || poses[view]!.depth(of: point) <= 0 { kept[view][led] = nil }
+                guard let pose = poses[view], let ray = rays[view][led], let point = points[led] else { continue }
+                if length(pose.ray(to: point) - ray) > strayRay || pose.depth(of: point) <= 0 { kept[view][led] = nil }
             }
         }
         points = triangulated(kept, poses)
         adjust(&poses, &points, rays: kept, holding: [a])
-        return (poses.map { $0! }, points)
+        return (poses, points)
     }
 
     /// Whether every placed scan's rays meet the LEDs they saw, but for no more than `misfitShare` of them.
@@ -481,11 +473,12 @@ extension Mapping {
     /// Up is the opposite of which way was down for the cameras, where every scan knows. Otherwise it's the direction
     /// most nearly square to every camera's left and right, since the phone is held upright, or the cameras' average
     /// up where they all face nearly the same way.
-    static func upright(_ points: [SIMD3<Double>?], poses: [Pose], downs: [SIMD3<Double>?]) -> [SIMD3<Double>?] {
-        let frames = poses.map(\.rotation.transpose)
+    static func upright(_ points: [SIMD3<Double>?], poses: [Pose?], downs: [SIMD3<Double>?]) -> [SIMD3<Double>?] {
+        let placed = poses.indices.filter { poses[$0] != nil }
+        let frames = placed.map { poses[$0]!.rotation.transpose }
         let up: SIMD3<Double>
-        if downs.allSatisfy({ $0 != nil }) {
-            up = normalize(zip(frames, downs).reduce(.zero) { $0 - $1.0 * $1.1! })
+        if placed.allSatisfy({ downs[$0] != nil }) {
+            up = normalize(zip(frames, placed).reduce(.zero) { $0 - $1.0 * downs[$1.1]! })
         } else {
             let sideways = eigen((0..<3).map { r in (0..<3).map { c in frames.reduce(0) { $0 + $1.columns.0[r] * $1.columns.0[c] } / Double(frames.count) } })
             let averageUp = normalize(frames.reduce(.zero) { $0 - $1.columns.1 })
@@ -497,7 +490,7 @@ extension Mapping {
         }
         let known = points.compactMap { $0 }
         let middle = known.reduce(.zero, +) / Double(known.count)
-        let toFirst = poses[0].center - middle
+        let toFirst = poses[placed[0]]!.center - middle
         let front = normalize(toFirst - dot(toFirst, up) * up)
         let right = cross(up, front)
         return points.map { $0.map { SIMD3(dot($0 - middle, right), dot($0 - middle, up), dot($0 - middle, front)) } }
