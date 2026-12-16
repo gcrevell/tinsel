@@ -147,7 +147,11 @@ struct CaptureView: View {
     }
 
     private func hint(unfound: Int) -> String {
-        if let retaking { return "Go back to where you stood for scan \(retaking + 1)." }
+        if let retaking {
+            return views.count == 1
+                ? "To replace scan \(retaking + 1), scan again from anywhere you can see the tree."
+                : "To replace scan \(retaking + 1), scan again from within a few steps of another scan, so both see many of the same LEDs."
+        }
         if views.isEmpty { return "Stand just far enough back for the whole tree to fit, and hold the phone still while the lights flash." }
         let lit = switch unfound {
         case 0: "Every LED has been found."

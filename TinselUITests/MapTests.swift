@@ -70,7 +70,9 @@ final class MapTests: XCTestCase {
         XCTAssert(app.buttons["Remove Scan 1"].isEnabled)
         keepScreenshot("map-retake-menu")
         app.buttons["Retake Scan 1"].tap()
-        XCTAssert(app.staticTexts["Go back to where you stood for scan 1."].waitForExistence(timeout: 5))
+        XCTAssert(
+            app.staticTexts["To replace scan 1, scan again from within a few steps of another scan, so both see many of the same LEDs."]
+                .waitForExistence(timeout: 5))
         XCTAssert(app.staticTexts["Scan 1"].exists)
         keepScreenshot("map-retake")
         app.buttons["Start Scan 1"].tap()
