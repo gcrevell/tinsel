@@ -31,6 +31,44 @@ final class MapTests: XCTestCase {
         XCTAssert(app.navigationBars["Map"].waitForExistence(timeout: 5))
     }
 
+    func testMapsALightFromTwoSides() {
+        let app = XCUIApplication.demo()
+        app.buttons["Map"].firstMatch.tap()
+        let porch = row(app, "Porch", saying: "Not mapped")
+        XCTAssert(porch.waitForExistence(timeout: 5))
+        porch.tap()
+        app.buttons["2 sides"].tap()
+        app.buttons["Start Side 1"].tap()
+        XCTAssert(app.staticTexts["Side 1 of 2"].waitForExistence(timeout: 5))
+        let halfway = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "([5-9][0-9]|1[0-9]{2}) of 200 LEDs found"))
+        XCTAssert(halfway.firstMatch.waitForExistence(timeout: 30))
+        keepScreenshot("map-capture")
+        XCTAssert(app.buttons["Start Side 2"].waitForExistence(timeout: 30))
+        XCTAssert(app.staticTexts["200 of 200 LEDs found"].exists)
+        keepScreenshot("map-capture-turn")
+        app.buttons["Start Side 2"].tap()
+        XCTAssert(app.buttons["Done"].waitForExistence(timeout: 30))
+        app.buttons["Done"].tap()
+        XCTAssert(app.navigationBars["Map"].waitForExistence(timeout: 5))
+    }
+
+    func testCancelsMapping() {
+        let app = XCUIApplication.demo()
+        app.buttons["Map"].firstMatch.tap()
+        let tree = row(app, "Christmas Tree", saying: "Mapped in 3D")
+        XCTAssert(tree.waitForExistence(timeout: 5))
+        tree.tap()
+        app.buttons["Start Side 1"].tap()
+        XCTAssert(app.staticTexts["Side 1 of 4"].waitForExistence(timeout: 5))
+        let found = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[1-9][0-9]* of 800 LEDs found"))
+        XCTAssert(found.firstMatch.waitForExistence(timeout: 30))
+        let cancel = app.buttons.matching(identifier: "Cancel").allElementsBoundByIndex.first(where: \.isHittable)
+        XCTAssertNotNil(cancel)
+        cancel?.tap()
+        XCTAssert(app.navigationBars["Map"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Start Side 1"].waitForNonExistence(timeout: 5))
+    }
+
     func testSaysWhichLightsAreOffline() {
         let app = XCUIApplication.demo(unplugging: ["demo-porch"])
         app.buttons["Map"].firstMatch.tap()

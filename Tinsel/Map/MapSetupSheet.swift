@@ -7,6 +7,9 @@ struct MapSetupSheet: View {
     @Environment(\.dismiss) private var dismiss
     let target: Target
     @State private var sides = 4
+    @State private var capturing = false
+
+    private var camera: (any MappingCamera)? { model.demoCamera(for: target) }
 
     var body: some View {
         NavigationStack {
@@ -37,6 +40,19 @@ struct MapSetupSheet: View {
                     tip("iphone.gen3", "Hold steady", "Keep the tree's center on the guide line until the side is done.")
                 }
                 .panelRow()
+                if camera != nil {
+                    Section {
+                        Button("Start Side 1", systemImage: "camera.fill") { capturing = true }
+                            .buttonStyle(PrimaryButtonStyle())
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
+            }
+            .fullScreenCover(isPresented: $capturing) {
+                if let camera {
+                    CaptureView(target: target, sides: sides == 4 ? Side.allCases : [.front, .right], camera: camera) { dismiss() }
+                }
             }
             .themedListBackground()
             .listSectionSpacing(.compact)
