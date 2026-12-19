@@ -56,6 +56,7 @@ final class MapTests: XCTestCase {
         app.buttons["Done"].tap()
         XCTAssert(app.navigationBars["Review Map"].waitForExistence(timeout: 10))
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+ of 200 LEDs seen")).firstMatch.exists)
+        XCTAssert(app.staticTexts["Side 2"].exists)
         keepScreenshot("map-review")
         app.buttons["Save to Lights"].tap()
         XCTAssert(app.navigationBars["Map"].waitForExistence(timeout: 5))
