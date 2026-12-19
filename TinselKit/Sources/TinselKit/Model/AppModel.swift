@@ -1,9 +1,11 @@
 import Foundation
 import Observation
 
-public enum Target: Hashable, Sendable {
+public enum Target: Hashable, Sendable, Identifiable {
     case light(String)
     case group(UUID)
+
+    public var id: Self { self }
 }
 
 /// What Tinsel last heard from a light.

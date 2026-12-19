@@ -15,6 +15,22 @@ final class MapTests: XCTestCase {
         keepScreenshot("map")
     }
 
+    func testShowsHowToMapAGroup() {
+        let app = XCUIApplication.demo()
+        app.buttons["Map"].firstMatch.tap()
+        let group = row(app, "Christmas Tree", saying: "Mapped in 3D")
+        XCTAssert(group.waitForExistence(timeout: 5))
+        XCTAssertFalse(row(app, "Tree Left", saying: "mapped with").isEnabled)
+        group.tap()
+        XCTAssert(app.navigationBars["Map Christmas Tree"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Dim the room"].exists)
+        keepScreenshot("map-setup")
+        app.buttons["2 sides"].tap()
+        XCTAssert(app.staticTexts["Map it from the front, then from its right. Enough for a tree against a wall."].waitForExistence(timeout: 2))
+        app.buttons["Cancel"].tap()
+        XCTAssert(app.navigationBars["Map"].waitForExistence(timeout: 5))
+    }
+
     func testSaysWhichLightsAreOffline() {
         let app = XCUIApplication.demo(unplugging: ["demo-porch"])
         app.buttons["Map"].firstMatch.tap()

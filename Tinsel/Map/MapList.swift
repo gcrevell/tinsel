@@ -4,6 +4,7 @@ import TinselKit
 /// Every group and light, and whether each knows where its LEDs are in 3D.
 struct MapList: View {
     @Environment(AppModel.self) private var model
+    @State private var setup: Target?
 
     var body: some View {
         Group {
@@ -28,12 +29,12 @@ struct MapList: View {
                     .panelRow()
                     if !model.library.groups.isEmpty {
                         Section("Groups") {
-                            ForEach(model.library.groups) { MapRow(target: .group($0.id)) }
+                            ForEach(model.library.groups) { MapRow(target: .group($0.id)) { setup = $0 } }
                         }
                         .panelRow()
                     }
                     Section {
-                        ForEach(model.library.lights) { MapRow(target: .light($0.id)) }
+                        ForEach(model.library.lights) { MapRow(target: .light($0.id)) { setup = $0 } }
                     } header: {
                         Text("Lights")
                     } footer: {
@@ -43,6 +44,7 @@ struct MapList: View {
                 }
                 .themedListBackground()
                 .task { await model.loadLayouts() }
+                .sheet(item: $setup) { MapSetupSheet(target: $0) }
             }
         }
         .background(Color.surfacePage)
@@ -53,9 +55,20 @@ struct MapList: View {
 struct MapRow: View {
     @Environment(AppModel.self) private var model
     let target: Target
+    let open: (Target) -> Void
 
     var body: some View {
         let state = model.state(of: target)
+        let offline = if case .offline = state { true } else { false }
+        Button { open(target) } label: {
+            label(state)
+        }
+        .buttonStyle(.plain)
+        .disabled(offline || group != nil)
+        .opacity(group == nil ? 1 : 0.6)
+    }
+
+    private func label(_ state: TargetState) -> some View {
         HStack(spacing: 12) {
             TargetThumbnail(target: target, state: state)
                 .frame(width: 48, height: 48)
@@ -70,9 +83,14 @@ struct MapRow: View {
             }
             .lineLimit(1)
             Spacer(minLength: 8)
+            if group == nil {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.textMuted)
+            }
         }
         .padding(.vertical, 2)
-        .opacity(group == nil ? 1 : 0.6)
+        .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }
 
