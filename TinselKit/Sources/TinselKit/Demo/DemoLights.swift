@@ -142,7 +142,7 @@ extension AppModel {
         precondition(
             unplugged.isSubset(of: DemoLights.hosts),
             "Only demo lights can be unplugged: \(DemoLights.hosts.joined(separator: ", ")).")
-        let model = AppModel(file: nil, transport: DemoLights(unplugged: unplugged))
+        let model = AppModel(file: nil, transport: DemoLights(unplugged: unplugged), packets: { DroppedPackets() })
         let lights = zip(DemoLights.hosts, [("Tree Left", 400), ("Tree Right", 400), ("Window", 250), ("Porch", 200)])
         for (host, (name, ledCount)) in lights {
             model.library.add(SavedLight(id: host, host: host, name: name, ledCount: ledCount))
@@ -150,4 +150,10 @@ extension AppModel {
         try! model.library.save(SavedGroup(name: "Christmas Tree", lightIDs: Array(DemoLights.hosts.prefix(2))))
         return model
     }
+}
+
+/// Live's packets in the demo, which go nowhere.
+public struct DroppedPackets: PacketSender {
+    public init() {}
+    public func send(_ packet: Data, to host: String, port: UInt16) {}
 }

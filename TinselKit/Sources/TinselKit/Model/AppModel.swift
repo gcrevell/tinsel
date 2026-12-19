@@ -27,15 +27,23 @@ public final class AppModel {
     public var problem: String?
     /// The color, effect or movie each light or group is changing to, until its lights have it.
     public internal(set) var choosing: [Target: Choice] = [:]
+    /// The light or group the Studio is playing on in realtime.
+    public internal(set) var liveTarget: Target?
     @ObservationIgnored var sending: [Target: (number: Int, task: Task<Void, Never>)] = [:]
     @ObservationIgnored private var file: LibraryFile?
     @ObservationIgnored private let transport: any LightTransport
+    @ObservationIgnored let packets: @Sendable () throws -> any PacketSender
+    @ObservationIgnored var live: LivePreview?
     @ObservationIgnored private var connections: [String: Light] = [:]
     /// What each light was playing the last time it was on, to go back to when it's turned on.
     @ObservationIgnored var lastOnModes: [String: LightMode] = [:]
 
-    public init(file: LibraryFile?, transport: any LightTransport = HTTPLightTransport()) {
+    public init(
+        file: LibraryFile?, transport: any LightTransport = HTTPLightTransport(),
+        packets: @escaping @Sendable () throws -> any PacketSender = { try UDPSocket() }
+    ) {
         self.transport = transport
+        self.packets = packets
         do {
             library = try file?.load() ?? Library()
             self.file = file

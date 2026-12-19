@@ -17,16 +17,16 @@ public struct LiveFrames: Sendable {
 public actor LivePreview {
     private let port: UInt16
     private let modeCheckInterval: Duration
-    private let socket: UDPSocket
+    private let socket: any PacketSender
     private var fps = 12
     private var lights: [LiveFrames] = []
     private var previousModes: [(Light, LightMode)] = []
     private var loop: Task<Void, Never>?
 
-    public init(port: UInt16 = Realtime.port, modeCheckInterval: Duration = .seconds(5)) throws {
+    public init(port: UInt16 = Realtime.port, modeCheckInterval: Duration = .seconds(5), sender: (any PacketSender)? = nil) throws {
         self.port = port
         self.modeCheckInterval = modeCheckInterval
-        socket = try UDPSocket()
+        socket = try sender ?? UDPSocket()
     }
 
     public var isRunning: Bool { loop != nil }

@@ -1,7 +1,12 @@
 import Foundation
 
+/// Sends UDP packets to lights.
+public protocol PacketSender: Sendable {
+    func send(_ packet: Data, to host: String, port: UInt16) throws
+}
+
 /// An IPv4 UDP socket.
-public final class UDPSocket: Sendable {
+public final class UDPSocket: PacketSender {
     private let descriptor: Int32
 
     public init(broadcast: Bool = false) throws {
