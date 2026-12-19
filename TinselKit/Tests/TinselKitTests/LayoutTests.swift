@@ -16,6 +16,14 @@ struct LayoutTests {
         #expect(layout.coordinates == points)
     }
 
+    @Test func countsOnlyA3DLayoutThatWasntGuessedAsMapped() {
+        #expect(Layout(source: "3d", synthesized: false, coordinates: points).isMapped)
+        #expect(Layout(source: "3d", coordinates: points).isMapped)
+        #expect(!Layout(source: "3d", synthesized: true, coordinates: points).isMapped)
+        #expect(!Layout(source: "linear", synthesized: true, coordinates: points).isMapped)
+        #expect(!Layout(source: "2d", synthesized: false, coordinates: points).isMapped)
+    }
+
     @Test func refusesALayoutForADifferentNumberOfLEDs() async throws {
         let before = await fake.layout
         await #expect(throws: LightError("fake has 4 LEDs, so its layout needs 4 points, not 3")) {
