@@ -52,6 +52,8 @@ final class MapTests: XCTestCase {
         XCTAssert(app.buttons["Done"].waitForExistence(timeout: 30))
         app.buttons["Done"].tap()
         XCTAssert(app.navigationBars["Map"].waitForExistence(timeout: 5))
+        XCTAssert(row(app, "Porch", saying: "Mapped in 3D").waitForExistence(timeout: 5))
+        keepScreenshot("map-saved")
     }
 
     func testCancelsMapping() {
