@@ -17,12 +17,16 @@ struct CaptureView: View {
     @State private var started = Date.now
     @State private var finishing = false
     @State private var review: MappedLayout?
+    @State private var retaking: Int?
     @State private var cameraOpen = false
     @State private var preview: AVCaptureSession?
 
     var body: some View {
-        if let review {
-            MapReview(target: target, views: views, layout: review, close: close)
+        if let layout = review {
+            MapReview(target: target, views: views, layout: layout, close: close) { side in
+                if side == nil { views = [] }
+                (review, retaking, cameraOpen, preview) = (nil, side, false, nil)
+            }
         } else {
             capture
         }
@@ -33,7 +37,7 @@ struct CaptureView: View {
             if let preview {
                 CameraPreview(session: preview).ignoresSafeArea()
             }
-            FoundSpots(view: current ?? views.last, marksNewest: current != nil).ignoresSafeArea()
+            FoundSpots(view: shown, marksNewest: current != nil).ignoresSafeArea()
             GuideLine().ignoresSafeArea()
             VStack(spacing: 12) {
                 HStack {
@@ -76,12 +80,12 @@ struct CaptureView: View {
 
     private var sidePill: some View {
         VStack(spacing: 6) {
-            Text("Side \(min(views.count + 1, sides.count)) of \(sides.count)").font(.headline)
+            Text("Side \((next ?? sides.count - 1) + 1) of \(sides.count)").font(.headline)
             HStack(spacing: 6) {
                 ForEach(sides.indices, id: \.self) { i in
                     Capsule()
-                        .fill(i == views.count ? Color.accentPrimary : Color.white.opacity(i < views.count ? 0.7 : 0.25))
-                        .frame(width: i == views.count ? 22 : 8, height: 6)
+                        .fill(i == next ? Color.accentPrimary : Color.white.opacity(i < views.count ? 0.7 : 0.25))
+                        .frame(width: i == next ? 22 : 8, height: 6)
                 }
             }
         }
@@ -92,7 +96,6 @@ struct CaptureView: View {
 
     private var panel: some View {
         let total = model.members(of: target).reduce(0) { $0 + $1.ledCount }
-        let shown = current ?? views.last
         let done = shown?.spots.count ?? 0
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
@@ -113,16 +116,16 @@ struct CaptureView: View {
                     .font(.footnote)
                     .foregroundStyle(Color.stateWarning)
                 Button("Try Again", systemImage: "arrow.clockwise") {
-                    if views.count < sides.count { attempt += 1 } else { finishing = true }
+                    if next != nil { attempt += 1 } else { finishing = true }
                 }
                 .buttonStyle(PrimaryButtonStyle())
-            } else if current == nil && views.count < sides.count {
-                Text(views.isEmpty
-                    ? "Stand back so the whole tree is in the picture."
+            } else if current == nil, let next {
+                Text(retaking != nil ? "Go back to where you stood for side \(next + 1)."
+                    : views.isEmpty ? "Stand back so the whole tree is in the picture."
                     : "Side \(views.count) done. Walk a quarter of the way around the tree to the right.")
                     .font(.footnote)
                     .foregroundStyle(Color.textSecondary)
-                Button("Start Side \(views.count + 1)", systemImage: "camera.fill") { attempt += 1 }
+                Button("Start Side \(next + 1)", systemImage: "camera.fill") { attempt += 1 }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(!cameraOpen)
             } else if current == nil {
@@ -130,7 +133,7 @@ struct CaptureView: View {
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(finishing)
             }
-            if views.count < sides.count {
+            if next != nil {
                 Button(role: .cancel, action: close) {
                     Text("Cancel").frame(maxWidth: .infinity, minHeight: 34)
                 }
@@ -174,12 +177,18 @@ struct CaptureView: View {
         }
     }
 
+    /// The side to map next: the one being retaken, or the first not mapped yet.
+    private var next: Int? { retaking ?? (views.count < sides.count ? views.count : nil) }
+
+    private var shown: MappingView? { current ?? (retaking == nil ? views.last : nil) }
+
     private func captureSide() async {
-        guard views.count < sides.count else { return }
-        let side = sides[views.count]
-        (failure, current, started) = (nil, MappingView(side: side, center: 0.5, spots: []), .now)
+        guard let next else { return }
+        (failure, current, started) = (nil, MappingView(side: sides[next], center: 0.5, spots: []), .now)
         do {
-            views.append(try await model.capture(target, from: side, with: camera) { current = $0 })
+            let view = try await model.capture(target, from: sides[next], with: camera) { current = $0 }
+            if retaking == nil { views.append(view) } else { views[next] = view }
+            retaking = nil
         } catch {
             failure = error.localizedDescription
         }
