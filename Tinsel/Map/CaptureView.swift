@@ -2,7 +2,8 @@ import AVFoundation
 import SwiftUI
 import TinselKit
 
-/// Lights each LED of `target` in turn and finds it with `camera`, one side of the tree at a time.
+/// Lights each LED of `target` in turn and finds it with `camera`, one side of the tree at a time, then shows the
+/// layout worked out from them to review.
 struct CaptureView: View {
     @Environment(AppModel.self) private var model
     let target: Target
@@ -14,11 +15,20 @@ struct CaptureView: View {
     @State private var failure: String?
     @State private var attempt = 0
     @State private var started = Date.now
-    @State private var saving = false
+    @State private var finishing = false
+    @State private var review: MappedLayout?
     @State private var cameraOpen = false
     @State private var preview: AVCaptureSession?
 
     var body: some View {
+        if let review {
+            MapReview(target: target, views: views, layout: review, close: close)
+        } else {
+            capture
+        }
+    }
+
+    private var capture: some View {
         ZStack {
             if let preview {
                 CameraPreview(session: preview).ignoresSafeArea()
@@ -35,7 +45,6 @@ struct CaptureView: View {
                     .buttonStyle(.glass)
                     .buttonBorderShape(.circle)
                     .accessibilityLabel("Close")
-                    .disabled(saving)
                     Spacer()
                     sidePill
                     Spacer()
@@ -57,7 +66,7 @@ struct CaptureView: View {
         .environment(\.colorScheme, .dark)
         .statusBarHidden()
         .task(id: attempt) { if cameraOpen { await captureSide() } else { await openCamera() } }
-        .task(id: saving) { if saving { await save() } }
+        .task(id: finishing) { if finishing { await finish() } }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
@@ -104,7 +113,7 @@ struct CaptureView: View {
                     .font(.footnote)
                     .foregroundStyle(Color.stateWarning)
                 Button("Try Again", systemImage: "arrow.clockwise") {
-                    if views.count < sides.count { attempt += 1 } else { saving = true }
+                    if views.count < sides.count { attempt += 1 } else { finishing = true }
                 }
                 .buttonStyle(PrimaryButtonStyle())
             } else if current == nil && views.count < sides.count {
@@ -117,9 +126,9 @@ struct CaptureView: View {
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(!cameraOpen)
             } else if current == nil {
-                Button(saving ? "Saving…" : "Done") { saving = true }
+                Button("Done") { finishing = true }
                     .buttonStyle(PrimaryButtonStyle())
-                    .disabled(saving)
+                    .disabled(finishing)
             }
             if views.count < sides.count {
                 Button(role: .cancel, action: close) {
@@ -177,14 +186,14 @@ struct CaptureView: View {
         current = nil
     }
 
-    private func save() async {
+    private func finish() async {
         failure = nil
         do {
-            try await model.saveLayout(try await model.layout(from: views, for: target), for: target)
-            close()
+            review = try await model.layout(from: views, for: target)
         } catch {
-            (failure, saving) = (error.localizedDescription, false)
+            failure = error.localizedDescription
         }
+        finishing = false
     }
 }
 
