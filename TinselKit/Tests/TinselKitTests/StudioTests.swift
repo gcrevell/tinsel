@@ -23,6 +23,8 @@ struct StudioTests {
         let respread = try studio.renderer(for: points).get()
         #expect(respread !== first)
         #expect(try studio.renderer(for: Array(points.prefix(5))).get() !== respread)
+        studio.brightness = 0.5
+        #expect(try studio.renderer(for: Array(points.prefix(5))).get().frame(at: 0).max()! < 130)
     }
 
     @Test func saysWhyCodeDoesntRun() {

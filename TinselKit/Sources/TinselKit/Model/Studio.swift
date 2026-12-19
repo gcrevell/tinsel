@@ -5,7 +5,11 @@ import Observation
 public final class Studio {
     public var target: Target?
     public var effectID = Effects.all[0].id
+    public var seconds = 6
+    public var fps = 15
+    public var brightness = 1.0
     private var optionsByEffect: [String: EffectOptions] = [:]
+    private var chosenMovieName: String?
     @ObservationIgnored private var compiled: (key: RenderKey, renderer: Result<PatternRenderer, EffectError>)?
 
     public init() {}
@@ -18,13 +22,21 @@ public final class Studio {
         set { optionsByEffect[effectID] = newValue }
     }
 
+    /// What the movie is called on the lights, which is the effect's name until it's given another.
+    public var movieName: String {
+        get { chosenMovieName ?? effect.name }
+        set { chosenMovieName = newValue == effect.name ? nil : newValue }
+    }
+
+    public var frameCount: Int { seconds * fps }
+
     /// Draws the chosen effect across `points`, compiling it again only when something it draws changes.
     /// It fails if the effect doesn't compile, or can't draw its first frame.
     public func renderer(for points: [LEDPoint]) -> Result<PatternRenderer, EffectError> {
-        let key = RenderKey(effectID: effectID, options: options, points: points)
+        let key = RenderKey(effectID: effectID, options: options, brightness: brightness, points: points)
         if let compiled, compiled.key == key { return compiled.renderer }
         let renderer = Result { () throws(EffectError) in
-            let renderer = try PatternRenderer(effect: effect, options: key.options, brightness: 1, points: points)
+            let renderer = try PatternRenderer(effect: effect, options: key.options, brightness: brightness, points: points)
             _ = try renderer.frame(at: 0)
             return renderer
         }
@@ -36,5 +48,6 @@ public final class Studio {
 private struct RenderKey: Equatable {
     var effectID: String
     var options: EffectOptions
+    var brightness: Double
     var points: [LEDPoint]
 }
