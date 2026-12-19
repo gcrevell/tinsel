@@ -180,7 +180,7 @@ struct CaptureView: View {
     private func save() async {
         failure = nil
         do {
-            try await model.saveMap(from: views, for: target)
+            try await model.saveLayout(try await model.layout(from: views, for: target), for: target)
             close()
         } catch {
             (failure, saving) = (error.localizedDescription, false)
