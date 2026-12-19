@@ -70,6 +70,11 @@ extension TargetState {
     var effectID: Int? {
         if case .on(let status) = self, status.mode.mode == .effect { status.effectID } else { nil }
     }
+
+    /// The stored movie that's playing, or nil while the target's off or playing something else.
+    var movieName: String? {
+        if case .on(let status) = self, status.mode.mode == .movie { status.mode.movieName } else { nil }
+    }
 }
 
 extension RGB {
