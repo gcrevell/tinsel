@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import TinselKit
 
@@ -25,6 +26,26 @@ struct StudioTests {
         #expect(try studio.renderer(for: Array(points.prefix(5))).get() !== respread)
         studio.brightness = 0.5
         #expect(try studio.renderer(for: Array(points.prefix(5))).get().frame(at: 0).max()! < 130)
+    }
+
+    @Test func pausesAndPlaysOnFromTheSameFrame() {
+        let start = Date.now
+        let frame = studio.frame(at: start.addingTimeInterval(2))
+        studio.togglePlaying(at: start.addingTimeInterval(2))
+        #expect(!studio.isPlaying)
+        #expect(studio.frame(at: start.addingTimeInterval(9)) == frame)
+        studio.togglePlaying(at: start.addingTimeInterval(9))
+        #expect(studio.frame(at: start.addingTimeInterval(10)) == (frame + studio.fps) % studio.frameCount)
+    }
+
+    @Test func scrubbingPausesOnAFrameInTheMovie() {
+        studio.scrub(to: 30)
+        #expect(!studio.isPlaying)
+        #expect(studio.frame(at: .distantFuture) == 30)
+        studio.scrub(to: 500)
+        #expect(studio.frame(at: .now) == studio.frameCount - 1)
+        studio.seconds = 1
+        #expect(studio.frame(at: .now) == studio.fps - 1)
     }
 
     @Test func saysWhyCodeDoesntRun() {

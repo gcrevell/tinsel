@@ -32,6 +32,24 @@ final class StudioTests: XCTestCase {
         XCTAssert(app.otherElements["3D preview of every LED. Drag sideways to turn it."].waitForExistence(timeout: 5))
     }
 
+    func testPausesAndScrubsThePreview() {
+        let app = XCUIApplication.demo()
+        app.buttons["Studio"].firstMatch.tap()
+        app.buttons["Spiral"].tap()
+        let pause = app.buttons["Pause"]
+        XCTAssert(pause.waitForExistence(timeout: 5))
+        pause.tap()
+        let playhead = app.sliders["Playhead"]
+        let paused = playhead.value as? String
+        _ = XCTWaiter.wait(for: [XCTestExpectation(description: "A second passes")], timeout: 1)
+        XCTAssertEqual(playhead.value as? String, paused, "The preview kept playing.")
+        playhead.adjust(toNormalizedSliderPosition: 0.6)
+        XCTAssertNotEqual(playhead.value as? String, paused)
+        keepScreenshot("studio-transport")
+        app.buttons["Play"].tap()
+        XCTAssert(pause.exists)
+    }
+
     func testKeepsEachEffectsSettings() {
         let app = XCUIApplication.demo()
         app.buttons["Studio"].firstMatch.tap()

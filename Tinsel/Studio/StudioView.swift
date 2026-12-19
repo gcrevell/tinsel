@@ -14,8 +14,7 @@ struct StudioView: View {
                     let layout = isWide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
                     layout {
                         StudioStage(target: target)
-                            .frame(height: isWide ? nil : space.size.height * 0.4)
-                            .clipShape(.rect(cornerRadius: 22))
+                            .frame(height: isWide ? nil : space.size.height * 0.45)
                             .padding(16)
                         List {
                             Section("Effect") { EffectGrid() }.panelRow()
@@ -55,23 +54,63 @@ struct StudioStage: View {
     let target: Target
 
     var body: some View {
-        ZStack {
-            Color.stage
-            if let points = model.points(for: target) {
-                switch studio.renderer(for: points) {
-                case .success(let renderer):
-                    LiveStage(points: points, loopSeconds: Double(studio.seconds)) { (try? renderer.frame(at: $0)) ?? [] }
-                case .failure(let error):
-                    Label(error.message, systemImage: "exclamationmark.triangle.fill")
-                        .font(.callout.monospaced())
-                        .foregroundStyle(.white)
-                        .symbolRenderingMode(.multicolor)
-                        .padding()
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !studio.isPlaying)) { context in
+            let frame = studio.frame(at: context.date)
+            VStack(spacing: 10) {
+                ZStack {
+                    Color.stage
+                    if let points = model.points(for: target) {
+                        switch studio.renderer(for: points) {
+                        case .success(let renderer):
+                            InteractiveStage(points: points, colors: (try? renderer.frame(at: Double(frame) / Double(studio.frameCount))) ?? [])
+                        case .failure(let error):
+                            Label(error.message, systemImage: "exclamationmark.triangle.fill")
+                                .font(.callout.monospaced())
+                                .foregroundStyle(.white)
+                                .symbolRenderingMode(.multicolor)
+                                .padding()
+                        }
+                    } else {
+                        ProgressView().tint(.white)
+                    }
                 }
-            } else {
-                ProgressView().tint(.white)
+                .clipShape(.rect(cornerRadius: 22))
+                Transport(frame: frame)
             }
         }
+    }
+}
+
+/// Plays or pauses the stage, and moves it to any frame of the movie.
+struct Transport: View {
+    @Environment(Studio.self) private var studio
+    let frame: Int
+
+    var body: some View {
+        let time = (Double(frame) / Double(studio.fps)).formatted(.number.precision(.fractionLength(1))) + " s"
+        HStack(spacing: 12) {
+            Button { studio.togglePlaying() } label: {
+                Image(systemName: studio.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(width: 30, height: 30)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .accessibilityLabel(studio.isPlaying ? "Pause" : "Play")
+            Slider(
+                value: Binding { Double(frame) } set: { studio.scrub(to: Int($0.rounded())) },
+                in: 0...Double(max(1, studio.frameCount - 1))
+            ) {
+                Text("Playhead")
+            }
+            .accessibilityValue(time)
+            Text(time)
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(Color.textSecondary)
+                .frame(minWidth: 44, alignment: .trailing)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 4)
     }
 }
 
