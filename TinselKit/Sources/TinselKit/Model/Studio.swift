@@ -8,6 +8,8 @@ public final class Studio {
     public var seconds = 6
     public var fps = 15
     public var brightness = 1.0
+    /// Whether the pattern plays on the lights as it changes.
+    public var isLive = false
     private var optionsByEffect: [String: EffectOptions] = [:]
     private var chosenMovieName: String?
     @ObservationIgnored private var compiled: (key: RenderKey, renderer: Result<PatternRenderer, EffectError>)?

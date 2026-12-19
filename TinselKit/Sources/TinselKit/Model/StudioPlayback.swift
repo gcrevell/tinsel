@@ -13,6 +13,7 @@ extension AppModel {
     /// Moving Live to another light or group puts the first back to what it was playing.
     public func showLive(_ studio: Studio, on target: Target) async throws {
         let frames = try await movie(of: studio, across: target)
+        try Task.checkCancellation()
         if let liveTarget, liveTarget != target { try await stopLive() }
         let group = lightGroup(target), frameSize = group.ledCount * 3
         let preview = try live ?? LivePreview(sender: packets())
