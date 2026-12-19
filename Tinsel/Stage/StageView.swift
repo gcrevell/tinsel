@@ -90,22 +90,44 @@ struct PointCloud: View {
     }
 }
 
-/// A point cloud you turn by dragging sideways, and reset with a double tap.
+/// A point cloud you turn by dragging sideways, and reset with a double tap. While `spins` is on it turns
+/// slowly on its own, as of `date`.
 struct InteractiveStage: View {
     let points: [LEDPoint]
     let colors: [UInt8]
+    var spins = false
+    var date = Date.now
 
     @State private var camera = StageCamera()
+    @State private var spinStart: Date?
+    private static let spinSpeed = 0.35
 
     var body: some View {
-        PointCloud(points: points, colors: colors, camera: camera)
+        PointCloud(points: points, colors: colors, camera: shownCamera)
             .contentShape(.rect)
             .gesture(SidewaysPan { step in
                 camera.yaw += step.width * 0.01
                 camera.pitch = min(1.35, max(-1.35, camera.pitch + step.height * 0.008))
             })
-            .onTapGesture(count: 2) { camera = StageCamera() }
+            .onTapGesture(count: 2) {
+                camera = StageCamera()
+                if spins { spinStart = .now }
+            }
+            .onChange(of: spins, initial: true) {
+                if spins {
+                    spinStart = .now
+                } else if let spinStart {
+                    camera.yaw += Date.now.timeIntervalSince(spinStart) * Self.spinSpeed
+                    self.spinStart = nil
+                }
+            }
             .accessibilityLabel("3D preview of every LED. Drag sideways to turn it.")
+    }
+
+    private var shownCamera: StageCamera {
+        var shown = camera
+        if spins, let spinStart { shown.yaw += date.timeIntervalSince(spinStart) * Self.spinSpeed }
+        return shown
     }
 }
 
