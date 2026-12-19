@@ -42,7 +42,7 @@ struct MapSetupSheet: View {
                 .panelRow()
                 if camera != nil {
                     Section {
-                        Button("Start Side 1", systemImage: "camera.fill") { capturing = true }
+                        Button("Open Camera", systemImage: "camera.fill") { capturing = true }
                             .buttonStyle(PrimaryButtonStyle())
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)

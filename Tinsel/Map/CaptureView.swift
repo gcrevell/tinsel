@@ -50,7 +50,7 @@ struct CaptureView: View {
         .foregroundStyle(Color.textPrimary)
         .environment(\.colorScheme, .dark)
         .statusBarHidden()
-        .task(id: attempt) { await captureSide() }
+        .task(id: attempt) { if attempt > 0 { await captureSide() } }
         .task(id: saving) { if saving { await save() } }
     }
 
@@ -97,7 +97,9 @@ struct CaptureView: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
             } else if current == nil && views.count < sides.count {
-                Text("Side \(views.count) done. Walk a quarter of the way around the tree to the right.")
+                Text(views.isEmpty
+                    ? "Stand back so the whole tree is in the picture."
+                    : "Side \(views.count) done. Walk a quarter of the way around the tree to the right.")
                     .font(.footnote)
                     .foregroundStyle(Color.textSecondary)
                 Button("Start Side \(views.count + 1)", systemImage: "camera.fill") { attempt += 1 }
