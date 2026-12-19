@@ -2,15 +2,16 @@ import AVFoundation
 import SwiftUI
 import TinselKit
 
-/// Lights each LED of `target` in turn and finds it with `camera`, one side of the tree at a time, then shows the
-/// layout worked out from them to review.
+/// Lights each LED of `target` in turn and finds it with `camera`, one scan from one side of the tree at a time, for
+/// as many scans as it takes, then shows the layout worked out from them to review.
 struct CaptureView: View {
     @Environment(AppModel.self) private var model
     let target: Target
-    let sides: [Side]
     let camera: any MappingCamera
     let close: () -> Void
     @State private var views: [MappingView] = []
+    /// The side the next new scan is from.
+    @State private var side = Side.front
     @State private var current: MappingView?
     @State private var failure: String?
     @State private var attempt = 0
@@ -19,15 +20,16 @@ struct CaptureView: View {
     @State private var finishing = false
     @State private var review: MappedLayout?
     @State private var retaking: Int?
+    @State private var lastScan = 0
     @State private var cameraOpen = false
     @State private var preview: AVCaptureSession?
 
     var body: some View {
         ZStack {
             if let layout = review {
-                MapReview(target: target, views: views, layout: layout, close: close) { side in
-                    if side == nil { views = [] }
-                    (review, retaking, cameraOpen, preview) = (nil, side, false, nil)
+                MapReview(target: target, views: views, layout: layout, close: close) { index in
+                    if index == nil { (views, side) = ([], .front) }
+                    (review, retaking, cameraOpen, preview) = (nil, index, false, nil)
                 }
             } else {
                 capture
@@ -55,7 +57,7 @@ struct CaptureView: View {
                     .buttonBorderShape(.circle)
                     .accessibilityLabel("Close")
                     Spacer()
-                    sidePill
+                    scanPill
                     Spacer()
                     Color.clear.frame(width: 44, height: 44)
                 }
@@ -83,16 +85,12 @@ struct CaptureView: View {
         }
     }
 
-    private var sidePill: some View {
-        VStack(spacing: 6) {
-            Text("Side \((next ?? sides.count - 1) + 1) of \(sides.count)").font(.headline)
-            HStack(spacing: 6) {
-                ForEach(sides.indices, id: \.self) { i in
-                    Capsule()
-                        .fill(i == next ? Color.accentPrimary : Color.white.opacity(i < views.count ? 0.7 : 0.25))
-                        .frame(width: i == next ? 22 : 8, height: 6)
-                }
-            }
+    private var scanPill: some View {
+        VStack(spacing: 2) {
+            Text("Scan \(next + 1)").font(.headline)
+            Text("From the \(scanSide.title.lowercased())")
+                .font(.caption)
+                .foregroundStyle(Color.textSecondary)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 8)
@@ -101,10 +99,11 @@ struct CaptureView: View {
 
     private var panel: some View {
         let total = model.members(of: target).reduce(0) { $0 + $1.ledCount }
-        let done = shown?.spots.count ?? 0
+        let found = current.map { $0.spots.count { $0 != nil } } ?? foundSoFar
+        let done = current?.spots.count ?? found
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text("\(shown?.spots.count(where: { $0 != nil }) ?? 0) of \(total) LEDs found")
+                Text("\(found) of \(total) LEDs found")
                     .font(.title3.weight(.semibold).monospacedDigit())
                 Spacer()
                 Text("\(done * 100 / max(total, 1))%")
@@ -120,45 +119,78 @@ struct CaptureView: View {
                 Label(failure, systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote)
                     .foregroundStyle(Color.stateWarning)
-                Button("Try Again", systemImage: "arrow.clockwise") {
-                    if next != nil { attempt += 1 } else { finishing = true }
-                }
-                .buttonStyle(PrimaryButtonStyle())
-            } else if current == nil, let next {
-                Text(retaking != nil ? "Go back to where you stood for side \(next + 1)."
-                    : views.isEmpty ? "Stand back so the whole tree is in the picture."
-                    : "Side \(views.count) done. The LEDs no side has found are lit red. Walk a quarter of the way around the tree to the right.")
+            }
+            if current == nil {
+                Text(hint(unfound: total - found))
                     .font(.footnote)
                     .foregroundStyle(Color.textSecondary)
-                Button("Start Side \(next + 1)", systemImage: "camera.fill") { attempt += 1 }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(!cameraOpen)
-            } else if current == nil {
-                Button("Done") { finishing = true }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(finishing)
-            }
-            if next != nil {
-                HStack(spacing: 12) {
-                    if current != nil, failure == nil {
-                        Button(action: togglePause) {
-                            Label(pausedAt != nil ? "Resume" : "Pause", systemImage: pausedAt != nil ? "play.fill" : "pause.fill")
-                                .frame(maxWidth: .infinity, minHeight: 34)
+                if retaking == nil {
+                    HStack {
+                        Text("Scan from the")
+                        Spacer()
+                        Picker("Scan from the", selection: $side) {
+                            ForEach(Side.allCases, id: \.self) { Text($0.title) }
                         }
-                        .buttonStyle(.glass)
+                        .pickerStyle(.menu)
+                        .tint(Color.textPrimary)
                     }
-                    Button(role: .cancel, action: close) {
-                        Text("Cancel").frame(maxWidth: .infinity, minHeight: 34)
+                    .font(.subheadline)
+                }
+                Button("Start Scan \(next + 1)", systemImage: "camera.fill") { attempt += 1 }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(!cameraOpen && failure == nil)
+            }
+            HStack(spacing: 12) {
+                if current != nil, failure == nil {
+                    Button(action: togglePause) {
+                        Label(pausedAt != nil ? "Resume" : "Pause", systemImage: pausedAt != nil ? "play.fill" : "pause.fill")
+                            .frame(maxWidth: .infinity, minHeight: 34)
                     }
                     .buttonStyle(.glass)
-                    .foregroundStyle(Color.stateError)
+                } else if canFinish {
+                    Button { finishing = true } label: {
+                        Text("Done").frame(maxWidth: .infinity, minHeight: 34)
+                    }
+                    .buttonStyle(.glass)
+                    .disabled(finishing)
                 }
-                .fontWeight(.semibold)
+                Button(role: .cancel, action: close) {
+                    Text("Cancel").frame(maxWidth: .infinity, minHeight: 34)
+                }
+                .buttonStyle(.glass)
+                .foregroundStyle(Color.stateError)
             }
+            .fontWeight(.semibold)
         }
         .padding(18)
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
         .frame(maxWidth: 540)
+    }
+
+    private func hint(unfound: Int) -> String {
+        if let retaking { return "Go back to where you stood for scan \(retaking + 1)." }
+        if views.isEmpty { return "Stand back so the whole tree is in the picture." }
+        let lit = switch unfound {
+        case 0: "Every LED has been found."
+        case 1: "1 LED hasn't been found yet. It's lit red on the tree."
+        default: "\(unfound) LEDs haven't been found yet. They're lit red on the tree."
+        }
+        let then = !canFinish ? "Walk a quarter of the way around the tree to the right."
+            : unfound == 0 ? "Tap Done, or scan again to make the map more exact."
+            : "Scan again from where you can see them, or tap Done."
+        return "Scan \(lastScan) done. \(lit) \(then)"
+    }
+
+    /// Whether the scans so far saw the tree both from the front or back and from the left or right, which a 3D
+    /// layout needs.
+    private var canFinish: Bool {
+        let sides = Set(views.map(\.side))
+        return !sides.isDisjoint(with: [.front, .back]) && !sides.isDisjoint(with: [.left, .right])
+    }
+
+    /// The LEDs some scan found, leaving out strays as the layout does.
+    private var foundSoFar: Int {
+        Mapping.clearestSides(of: views, wires: model.members(of: target).map(\.ledCount)).count { $0 != nil }
     }
 
     /// The number of an LED of the side on its own light, and that light's name.
@@ -176,7 +208,7 @@ struct CaptureView: View {
         var text = "\(pausedAt == nil ? "Lighting" : "Paused at") LED \(number) on \(light)"
         if led > 0, pausedAt == nil {
             let left = Duration.seconds(Date.now.timeIntervalSince(started) / Double(led) * Double(total - led))
-            text += " · about \(left.formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated, maximumUnitCount: 1))) left on this side"
+            text += " · about \(left.formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated, maximumUnitCount: 1))) left on this scan"
         }
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
             Circle().fill(pausedAt == nil ? Color.stateSuccess : Color.stateWarning).frame(width: 7, height: 7)
@@ -198,21 +230,29 @@ struct CaptureView: View {
         try? await model.showUnmapped(target, after: views)
     }
 
-    /// The side to map next: the one being retaken, or the first not mapped yet.
-    private var next: Int? { retaking ?? (views.count < sides.count ? views.count : nil) }
+    /// The scan to take next: the one being retaken, or a new one.
+    private var next: Int { retaking ?? views.count }
+
+    private var scanSide: Side { current?.side ?? retaking.map { views[$0].side } ?? side }
 
     private var shown: MappingView? { current ?? (retaking == nil ? views.last : nil) }
 
     private func captureSide() async {
-        guard let next else { return }
-        (failure, current, started, pausedAt) = (nil, MappingView(side: sides[next], center: 0.5, spots: []), .now, nil)
+        let (index, from) = (next, scanSide)
+        (failure, current, started, pausedAt) = (nil, MappingView(side: from, center: 0.5, spots: []), .now, nil)
+        (camera as? PhoneCamera)?.newScan()
         do {
-            let view = try await model.capture(target, from: sides[next], with: camera) { view in
+            let view = try await model.capture(target, from: from, with: camera) { view in
                 current = view
                 while pausedAt != nil, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
             }
-            if retaking == nil { views.append(view) } else { views[next] = view }
-            retaking = nil
+            if retaking == nil {
+                views.append(view)
+                side = Side(rawValue: (from.rawValue + 90) % 360)!
+            } else {
+                views[index] = view
+            }
+            (retaking, lastScan) = (nil, index + 1)
         } catch {
             failure = error.localizedDescription
         }
@@ -287,5 +327,16 @@ struct GuideLine: View {
                 .blur(radius: 6)
         }
         .allowsHitTesting(false)
+    }
+}
+
+extension Side {
+    var title: String {
+        switch self {
+        case .front: "Front"
+        case .right: "Right"
+        case .back: "Back"
+        case .left: "Left"
+        }
     }
 }

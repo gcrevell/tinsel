@@ -1,8 +1,8 @@
 import AVFoundation
 import TinselKit
 
-/// The back camera. At the start of each side it holds the picture upright and locks exposure and white balance,
-/// so the LED that's lit is the only change between that side's photos. Focus is left alone, since the room is too
+/// The back camera. At the start of each scan it holds the picture upright and locks exposure and white balance,
+/// so the LED that's lit is the only change between that scan's photos. Focus is left alone, since the room is too
 /// dark to focus on while every LED is off.
 final class PhoneCamera: NSObject, MappingCamera, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     static var isAvailable: Bool { AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) != nil }
@@ -15,8 +15,8 @@ final class PhoneCamera: NSObject, MappingCamera, AVCaptureVideoDataOutputSample
     // Only used on `queue`.
     private var device: AVCaptureDevice?
     private var rotation: AVCaptureDevice.RotationCoordinator?
-    private var side: Side?
-    /// When the side's exposure took hold. Frames taken before then aren't used.
+    private var isHeld = false
+    /// When the scan's exposure took hold. Frames taken before then aren't used.
     private var heldFrom = 0.0
 
     /// Asks for the camera the first time, then starts it if it isn't running.
@@ -32,10 +32,15 @@ final class PhoneCamera: NSObject, MappingCamera, AVCaptureVideoDataOutputSample
 
     func photo(from side: Side) async throws -> LumaImage {
         try await start()
-        try await onQueue { try self.hold(for: side) }
+        try await onQueue { try self.hold() }
         let host = CMClockGetHostTimeClock()
         let now = CMSyncConvertTime(CMClockGetTime(host), from: host, to: session.synchronizationClock ?? host)
         return try await requests.photo(after: now.seconds)
+    }
+
+    /// Holds the picture upright again at the next photo, for a new scan.
+    func newScan() {
+        queue.async { self.isHeld = false }
     }
 
     func stop() {
@@ -48,8 +53,8 @@ final class PhoneCamera: NSObject, MappingCamera, AVCaptureVideoDataOutputSample
         }
     }
 
-    private func hold(for side: Side) throws {
-        guard side != self.side, let device else { return }
+    private func hold() throws {
+        guard !isHeld, let device else { return }
         if let angle = rotation?.videoRotationAngleForHorizonLevelCapture,
             let connection = session.outputs.first?.connection(with: .video), connection.isVideoRotationAngleSupported(angle)
         {
@@ -64,7 +69,7 @@ final class PhoneCamera: NSObject, MappingCamera, AVCaptureVideoDataOutputSample
             self.queue.async { self.heldFrom = time.seconds }
         }
         if device.isWhiteBalanceModeSupported(.locked) { device.whiteBalanceMode = .locked }
-        self.side = side
+        isHeld = true
     }
 
     private func configure() throws {
