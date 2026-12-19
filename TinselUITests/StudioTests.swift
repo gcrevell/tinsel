@@ -58,6 +58,20 @@ final class StudioTests: XCTestCase {
         XCTAssertEqual(width.value as? String, widened)
     }
 
+    func testSaysWhyCodeDoesntRun() {
+        let app = XCUIApplication.demo()
+        app.buttons["Studio"].firstMatch.tap()
+        app.buttons["Code"].tap()
+        app.collectionViews.firstMatch.swipeUp()
+        let source = app.textViews["Function body"]
+        XCTAssert(source.waitForExistence(timeout: 5))
+        source.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 2, dy: 12)).tap()
+        source.typeText("return [glow, 0, 0]\n")
+        let problem = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'glow'")).firstMatch
+        XCTAssert(problem.waitForExistence(timeout: 5), "The stage didn't say why the code can't run.")
+        keepScreenshot("studio-code")
+    }
+
     func testAsksForALightFirst() {
         let app = XCUIApplication.demo(noLights: true)
         app.buttons["Studio"].firstMatch.tap()

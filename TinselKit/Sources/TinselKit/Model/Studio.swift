@@ -19,11 +19,14 @@ public final class Studio {
     }
 
     /// Draws the chosen effect across `points`, compiling it again only when something it draws changes.
+    /// It fails if the effect doesn't compile, or can't draw its first frame.
     public func renderer(for points: [LEDPoint]) -> Result<PatternRenderer, EffectError> {
         let key = RenderKey(effectID: effectID, options: options, points: points)
         if let compiled, compiled.key == key { return compiled.renderer }
         let renderer = Result { () throws(EffectError) in
-            try PatternRenderer(effect: effect, options: key.options, brightness: 1, points: points)
+            let renderer = try PatternRenderer(effect: effect, options: key.options, brightness: 1, points: points)
+            _ = try renderer.frame(at: 0)
+            return renderer
         }
         compiled = (key, renderer)
         return renderer

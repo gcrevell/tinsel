@@ -34,4 +34,14 @@ struct StudioTests {
         }
         #expect(!error.message.isEmpty)
     }
+
+    @Test func saysWhyCodeCantDrawAFrame() {
+        studio.effectID = "code"
+        studio.options["source"] = .text("return [glow, 0, 0]")
+        guard case .failure(let error) = studio.renderer(for: points) else {
+            Issue.record("Code that throws drew a frame.")
+            return
+        }
+        #expect(error.message.contains("glow"))
+    }
 }

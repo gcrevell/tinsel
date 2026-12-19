@@ -4,8 +4,13 @@ extension Effect {
     static let code = Effect(id: "code", name: "Code", parameters: [
         EffectParameter(key: "source", label: "Function body", kind: .code, defaultValue: .text(defaultCode)),
     ]) { inputs, points, brightness throws(EffectError) in
-        try CodeRenderer(source: inputs.text("source"), points: points, brightness: brightness).frame(at:)
+        try CodeRenderer(source: straightened(inputs.text("source")), points: points, brightness: brightness).frame(at:)
     }
+}
+
+/// Undoes the quotes and dashes a phone's keyboard curls and joins as code is typed, which JavaScript can't read.
+private func straightened(_ source: String) -> String {
+    source.replacing(/[“”]/, with: "\"").replacing(/[‘’]/, with: "'").replacing("—", with: "--")
 }
 
 private let defaultCode = """
