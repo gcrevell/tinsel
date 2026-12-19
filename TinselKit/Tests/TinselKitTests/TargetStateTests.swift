@@ -121,9 +121,10 @@ struct TargetStateTests {
     }
 
     @Test func saysWhetherEveryLightIsMappedOnceItsLayoutIsRead() async {
-        #expect(model.isMapped(tree) == nil)
+        #expect(model.mapState(of: tree) == nil)
         await model.loadLayouts()
-        #expect(model.isMapped(tree) == true)
-        #expect(model.isMapped(.light("demo-porch")) == false)
+        #expect(model.mapState(of: tree) == .inDepth)
+        #expect(model.mapState(of: .light("demo-window")) == .flat)
+        #expect(model.mapState(of: .light("demo-porch")) == .unmapped)
     }
 }

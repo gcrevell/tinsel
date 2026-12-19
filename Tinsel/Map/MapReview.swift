@@ -68,7 +68,7 @@ struct MapReview: View {
             }
             .background(Color.surfacePage)
             .navigationTitle("Review Map")
-            .navigationSubtitle("\(model.name(of: target)) · \(views.count) scans")
+            .navigationSubtitle("\(model.name(of: target)) · \(views.count == 1 ? "1 scan" : "\(views.count) scans")")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -95,8 +95,8 @@ struct MapReview: View {
     }
 
     private var summary: some View {
-        let unseen = layout.seenFrom.count { $0 == nil }
-        let note = switch unseen {
+        let unseen = layout.seenBy.count { $0 == nil }
+        let seen = switch unseen {
         case 0: "Every LED was seen by at least one scan."
         case 1: "1 wasn't seen by any scan, so Tinsel placed it between its neighbors. It's lit red on the tree."
         default: "\(unseen) weren't seen by any scan, so Tinsel placed them between their neighbors. They're lit red on the tree."
@@ -104,11 +104,39 @@ struct MapReview: View {
         return VStack(alignment: .leading, spacing: 4) {
             Text("\(layout.points.count - unseen) of \(layout.points.count) LEDs seen")
                 .font(.title3.weight(.semibold).monospacedDigit())
-            Text(note)
+            Text(seen)
                 .font(.subheadline)
                 .foregroundStyle(Color.textSecondary)
+            if let leftOut {
+                Label(leftOut, systemImage: "exclamationmark.triangle.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.stateWarning)
+                    .padding(.top, 4)
+            }
+            if layout.isFlat {
+                Label(flat, systemImage: "square.on.square.dashed")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.textSecondary)
+                    .padding(.top, 4)
+            }
         }
         .padding(.vertical, 4)
+    }
+
+    private var leftOut: String? {
+        let scans = layout.leftOut.map { "\($0 + 1)" }
+        guard let last = scans.last else { return nil }
+        if scans.count == 1 {
+            return "Scan \(last) didn't line up with the others, so the map leaves it out. Retake it, or remove it."
+        }
+        return "Scans \(scans.formatted(.list(type: .and))) didn't line up with the others, so the map leaves them out. Retake them, or remove them."
+    }
+
+    private var flat: String {
+        if views.count - layout.leftOut.count == 1 {
+            return "One scan makes a flat map. Add a scan from a few steps to one side to give it depth."
+        }
+        return "The map is flat, either because the lights are, like along a roof edge, or because the scans were all taken from about the same spot."
     }
 
     private var keepsOldLayout: String {
@@ -120,19 +148,23 @@ struct MapReview: View {
     private func row(_ index: Int) -> some View {
         let view = views[index]
         let found = view.spots.count { $0 != nil }
+        let isLeftOut = layout.leftOut.contains(index)
+        let color = isLeftOut ? Color.textMuted : Self.scanColors[index % Self.scanColors.count].color
         return HStack(spacing: 12) {
             Circle()
-                .fill(view.side.color)
+                .fill(color)
                 .frame(width: 10, height: 10)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Scan \(index + 1)")
-                Text("From the \(view.side.title.lowercased())")
-                    .font(.caption)
-                    .foregroundStyle(Color.textSecondary)
+                if isLeftOut {
+                    Label("Left out", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(Color.stateWarning)
+                }
             }
             Spacer()
             ProgressView(value: Double(found), total: Double(max(view.spots.count, 1)))
-                .tint(view.side.color)
+                .tint(color)
                 .frame(width: 90)
             Text("\(found) found")
                 .font(.subheadline.monospacedDigit())
@@ -141,7 +173,7 @@ struct MapReview: View {
             Menu {
                 Button("Retake Scan \(index + 1)", systemImage: "camera") { retake(index) }
                 Button("Remove Scan \(index + 1)", systemImage: "trash", role: .destructive) { removing = index }
-                    .disabled(!views.enumerated().filter { $0.offset != index }.map(\.element).seeBothWays)
+                    .disabled(views.count == 1)
             } label: {
                 Image(systemName: "ellipsis").frame(width: 24, height: 24)
             }
@@ -150,13 +182,18 @@ struct MapReview: View {
         }
     }
 
-    /// Each LED in the color of the side of the scan that saw it most clearly, or gray where none did.
+    /// Each LED in the color of the scan that saw it most clearly, or gray where none did.
     private var colors: [UInt8] {
-        layout.seenFrom.flatMap { side -> [UInt8] in
-            let (hex, scale) = side.map { ($0.glow, 0.85) } ?? (0x5E5E68, 1)
+        layout.seenBy.flatMap { scan -> [UInt8] in
+            let (hex, scale) = scan.map { (Self.scanColors[$0 % Self.scanColors.count].glow, 0.85) } ?? (0x5E5E68, 1)
             return [hex >> 16, hex >> 8, hex].map { UInt8(Double($0 & 0xFF) * scale) }
         }
     }
+
+    /// Each scan's color, taken in turn: `glow` on the stage, and `color` in the list.
+    private static let scanColors: [(glow: UInt32, color: Color)] = [
+        (0x00DDF4, .synCyan), (0xFF59E4, .synMagenta), (0xC3FF90, .synLime), (0xFFCB36, .synAmber),
+    ]
 
     private func save() async {
         failure = nil
@@ -165,27 +202,6 @@ struct MapReview: View {
             close()
         } catch {
             (failure, saving) = (error.localizedDescription, false)
-        }
-    }
-}
-
-extension Side {
-    /// The side's color in a review: `glow` on the stage, and `color` in the list.
-    var glow: UInt32 {
-        switch self {
-        case .front: 0x00DDF4
-        case .right: 0xFF59E4
-        case .back: 0xC3FF90
-        case .left: 0xFFCB36
-        }
-    }
-
-    var color: Color {
-        switch self {
-        case .front: .synCyan
-        case .right: .synMagenta
-        case .back: .synLime
-        case .left: .synAmber
         }
     }
 }

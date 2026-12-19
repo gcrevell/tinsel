@@ -20,7 +20,7 @@ extension LightGroup {
     }
 
     /// Writes each member its share of a layout for the whole group.
-    public func setLayout(_ coordinates: [Layout.Point]) async throws {
+    public func setLayout(_ coordinates: [Layout.Point], isFlat: Bool = false) async throws {
         guard coordinates.count == ledCount else {
             throw LightError("The group has \(ledCount) LEDs, so its layout needs \(ledCount) points, not \(coordinates.count)")
         }
@@ -29,7 +29,7 @@ extension LightGroup {
             defer { start += member.ledCount }
             return Array(coordinates[start..<start + member.ledCount])
         }
-        _ = try await concurrently { try await members[$0].light.setLayout(shares[$0], ledCount: members[$0].ledCount) }
+        _ = try await concurrently { try await members[$0].light.setLayout(shares[$0], ledCount: members[$0].ledCount, isFlat: isFlat) }
     }
 
     /// Writes each member back a layout it had, such as the copies `layouts()` read before mapping.

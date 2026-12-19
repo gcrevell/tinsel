@@ -8,6 +8,13 @@ public enum TargetState: Equatable, Sendable {
     case on(LightStatus)
 }
 
+public enum MapState: Equatable, Sendable {
+    case unmapped
+    /// Mapped without depth, since the lights are flat or were only scanned from about one spot.
+    case flat
+    case inDepth
+}
+
 extension AppModel {
     /// How a light or group is, from the last time Tinsel asked. A group is on when any of its lights is.
     public func state(of target: Target) -> TargetState {
@@ -95,10 +102,13 @@ extension AppModel {
         return try? lightGroup(target).points(from: layouts)
     }
 
-    /// Whether every light in `target` knows where its LEDs are in 3D, or nil until each one's layout has been read.
-    public func isMapped(_ target: Target) -> Bool? {
-        let layouts = members(of: target).map { self.layouts[$0.id] }
-        guard !layouts.isEmpty, !layouts.contains(nil) else { return nil }
-        return layouts.allSatisfy { $0?.isMapped == true }
+    /// Whether every light in `target` knows where its LEDs are, and whether in 3D or only flat, or nil until each
+    /// one's layout has been read.
+    public func mapState(of target: Target) -> MapState? {
+        let members = members(of: target)
+        let layouts = members.compactMap { self.layouts[$0.id] }
+        guard !members.isEmpty, layouts.count == members.count else { return nil }
+        guard layouts.allSatisfy(\.isMapped) else { return .unmapped }
+        return layouts.allSatisfy(\.hasDepth) ? .inDepth : .flat
     }
 }

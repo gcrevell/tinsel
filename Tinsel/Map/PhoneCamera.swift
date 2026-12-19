@@ -1,15 +1,21 @@
 import AVFoundation
+import CoreMotion
+import Synchronization
 import TinselKit
 
 /// The back camera. At the start of each scan it holds the picture upright and locks exposure and white balance,
-/// so the LED that's lit is the only change between that scan's photos. Focus is left alone, since the room is too
-/// dark to focus on while every LED is off.
+/// so the lights are the only change between that scan's photos. Focus is left alone, since the room is too dark to
+/// focus on while every LED is off.
 final class PhoneCamera: NSObject, MappingCamera, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     static var isAvailable: Bool { AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) != nil }
 
     let session = AVCaptureSession()
-    /// Live sends a new frame on its next tick, up to a thirtieth of a second later, and the light takes a moment more.
-    let settle = Duration.milliseconds(60)
+    /// Live sends a new frame on its next tick, up to a thirtieth of a second later, the light takes a moment more,
+    /// and the camera may still be exposing a frame it started before.
+    let settle = Duration.milliseconds(150)
+    var fieldOfView: Double { seen.withLock { $0 } }
+    private let seen = Mutex(60.0)
+    private let motion = CMMotionManager()
     private let requests = PhotoRequests()
     private let queue = DispatchQueue(label: "PhoneCamera")
     // Only used on `queue`.
@@ -27,10 +33,11 @@ final class PhoneCamera: NSObject, MappingCamera, AVCaptureVideoDataOutputSample
         try await onQueue {
             if self.device == nil { try self.configure() }
             if !self.session.isRunning { self.session.startRunning() }
+            if self.motion.isDeviceMotionAvailable, !self.motion.isDeviceMotionActive { self.motion.startDeviceMotionUpdates() }
         }
     }
 
-    func photo(from side: Side) async throws -> LumaImage {
+    func photo(scan: Int) async throws -> Photo {
         try await start()
         try await onQueue { try self.hold() }
         let host = CMClockGetHostTimeClock()
@@ -44,7 +51,10 @@ final class PhoneCamera: NSObject, MappingCamera, AVCaptureVideoDataOutputSample
     }
 
     func stop() {
-        queue.async { self.session.stopRunning() }
+        queue.async {
+            self.session.stopRunning()
+            self.motion.stopDeviceMotionUpdates()
+        }
     }
 
     private func onQueue(_ work: @escaping @Sendable () throws -> Void) async throws {
@@ -63,6 +73,7 @@ final class PhoneCamera: NSObject, MappingCamera, AVCaptureVideoDataOutputSample
         try device.lockForConfiguration()
         defer { device.unlockForConfiguration() }
         let format = device.activeFormat
+        seen.withLock { $0 = Double(format.videoFieldOfView) }
         let duration = min(max(CMTime(value: 1, timescale: 60), format.minExposureDuration), format.maxExposureDuration)
         heldFrom = .infinity
         device.setExposureModeCustom(duration: duration, iso: min(max(200, format.minISO), format.maxISO)) { time in
@@ -94,13 +105,31 @@ final class PhoneCamera: NSObject, MappingCamera, AVCaptureVideoDataOutputSample
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         let time = sampleBuffer.presentationTimeStamp.seconds
         guard time >= heldFrom, let buffer = sampleBuffer.imageBuffer else { return }
+        let down = motion.deviceMotion.map { Self.down(gravity: $0.gravity) }
         requests.deliver(frameAt: time) {
             CVPixelBufferLockBaseAddress(buffer, .readOnly)
             defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
-            let (width, height) = (CVPixelBufferGetWidthOfPlane(buffer, 0), CVPixelBufferGetHeightOfPlane(buffer, 0))
-            let bytesPerRow = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
-            let plane = UnsafeRawBufferPointer(start: CVPixelBufferGetBaseAddressOfPlane(buffer, 0), count: bytesPerRow * height)
-            return LumaImage(plane: plane, width: width, height: height, bytesPerRow: bytesPerRow, shrink: 2)
+            func plane(_ index: Int) -> (bytes: UnsafeRawBufferPointer, bytesPerRow: Int) {
+                let bytesPerRow = CVPixelBufferGetBytesPerRowOfPlane(buffer, index)
+                let count = bytesPerRow * CVPixelBufferGetHeightOfPlane(buffer, index)
+                return (UnsafeRawBufferPointer(start: CVPixelBufferGetBaseAddressOfPlane(buffer, index), count: count), bytesPerRow)
+            }
+            let (brightness, differences) = (plane(0), plane(1))
+            var photo = Photo(
+                brightness: brightness.bytes, bytesPerRow: brightness.bytesPerRow, differences: differences.bytes,
+                differenceBytesPerRow: differences.bytesPerRow, width: CVPixelBufferGetWidthOfPlane(buffer, 0),
+                height: CVPixelBufferGetHeightOfPlane(buffer, 0))
+            photo.down = down
+            return photo
         }
+    }
+
+    /// Which way `gravity`, from the phone's motion sensors, points in a photo. Photos are turned a quarter turn at a
+    /// time to keep the horizon level, so in the picture it's whichever quarter turn of it points most nearly down.
+    static func down(gravity: CMAcceleration) -> SIMD3<Double> {
+        let upright = SIMD2(gravity.x, -gravity.y)
+        let turns = [upright, SIMD2(-upright.y, upright.x), -upright, SIMD2(upright.y, -upright.x)]
+        let down = SIMD3(turns.max { $0.y < $1.y }!, -gravity.z)
+        return down / (down * down).sum().squareRoot()
     }
 }

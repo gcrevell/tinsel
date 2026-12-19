@@ -7,7 +7,7 @@ public final class PhotoRequests: Sendable {
     private struct Request {
         let id: UUID
         let after: Double
-        let answer: CheckedContinuation<LumaImage, any Error>
+        let answer: CheckedContinuation<Photo, any Error>
     }
 
     private let waiting = Mutex<[Request]>([])
@@ -19,7 +19,7 @@ public final class PhotoRequests: Sendable {
 
     /// The first frame taken at or after `time`, in the camera's clock. It throws when the task is canceled, and
     /// when no such frame comes within `timeout`.
-    public func photo(after time: Double) async throws -> LumaImage {
+    public func photo(after time: Double) async throws -> Photo {
         let id = UUID()
         let timeout = timeout
         let timer = Task { [weak self] in
@@ -43,7 +43,7 @@ public final class PhotoRequests: Sendable {
     }
 
     /// Answers each photo asked for by `time` with `photo()`, which is only called if one was.
-    public func deliver(frameAt time: Double, _ photo: () -> LumaImage) {
+    public func deliver(frameAt time: Double, _ photo: () -> Photo) {
         let ready = waiting.withLock { waiting in
             defer { waiting.removeAll { $0.after <= time } }
             return waiting.filter { $0.after <= time }

@@ -7,61 +7,70 @@ import simd
 struct DemoCameraTests {
     let treeLeft = DemoLights.places["demo-tree-left"]!
 
-    @Test(arguments: [[Side.front, .right], Side.allCases])
-    func mapsALightWhereItReallyIs(from sides: [Side]) throws {
-        let views = sides.map { side in
-            MappingView(side: side, center: 60.0 / 160, spots: treeLeft.map { DemoCamera.spot(of: $0, from: side) })
+    @Test nonisolated func mapsTheTreeTheWayItReallyIs() throws {
+        let center = Double(DemoCamera.width) / 2 / Double(DemoCamera.height)
+        let views = (0..<5).map { scan in
+            MappingView(
+                focalLength: DemoCamera.focalLength, center: center,
+                spots: treeLeft.map { DemoCamera.spot(of: $0, from: DemoCamera.pose(scan: scan)) })
         }
-        let layout = try Mapping.layout(from: views, wires: [400])
-        let truth = treeLeft.map { SIMD3($0.x, $0.y, $0.z) }
-        #expect(worstError(layout, truth) < 0.01)
-        #expect(worstError(layout, truth.map { $0 * SIMD3(-1, 1, 1) }) > 0.5)
-        #expect(worstError(layout, truth.map { $0 * SIMD3(1, 1, -1) }) > 0.5)
+        let points = try Mapping.layout(from: views, wires: [treeLeft.count]).points
+        let seenTwice = treeLeft.indices.filter { led in views.count { $0.spots[led] != nil } >= 2 }
+        let (found, real) = (seenTwice.map { points[$0] }, seenTwice.map { treeLeft[$0] })
+        #expect(correlation(found.map(\.x), real.map(\.x)) > 0.9999)
+        #expect(correlation(found.map(\.y), real.map(\.y)) > 0.9999)
+        #expect(correlation(found.map(\.z), real.map(\.z)) > 0.9999)
     }
 
-    @Test(arguments: [Side.front, .right])
-    nonisolated func findsEachLEDWhereItReallyIsInAPhoto(from side: Side) throws {
-        let (places, dark) = (DemoLights.places["demo-tree-left"]!, DemoCamera.photo(of: [:], from: side))
-        for led in stride(from: 0, to: places.count, by: 7) where DemoCamera.sees(places[led], from: side) {
-            var frame = [UInt8](repeating: 0, count: places.count * 3)
-            frame[led * 3] = 255
-            let spot = try #require(Mapping.spot(lit: DemoCamera.photo(of: ["demo-tree-left": frame], from: side), dark: dark))
-            let place = DemoCamera.spot(of: places[led], from: side)
-            #expect(hypot(spot.x - place.x, spot.y - place.y) < 1.0 / 160)
+    @Test nonisolated func findsEachLEDThatStandsApartWhereItReallyIs() {
+        let code = FlashCode(ledCount: treeLeft.count)
+        let photos = code.frames(level: AppModel.flashLevel).map { DemoCamera.photo(of: ["demo-tree-left": $0], scan: 1) }
+        let found = Mapping.spots(in: photos, of: code)
+        let places = treeLeft.map { DemoCamera.spot(of: $0, from: DemoCamera.pose(scan: 1)) }
+        func pixels(_ a: Spot, _ b: Spot) -> Double { hypot(a.x - b.x, a.y - b.y) * Double(DemoCamera.height) }
+        for (led, place) in places.enumerated() {
+            guard let place else {
+                #expect(found[led] == nil, "LED \(led)")
+                continue
+            }
+            if let spot = found[led] { #expect(pixels(spot, place) < 1, "LED \(led)") }
+            let apart = places.enumerated().allSatisfy { other, near in other == led || near.map { pixels($0, place) >= 4 } ?? true }
+            if apart { #expect(found[led] != nil, "LED \(led)") }
         }
     }
 
     @Test nonisolated func hidesLEDsOnTheFarSideOfTheTree() {
-        let dark = DemoCamera.photo(of: [:], from: .front)
-        func found(_ led: Int) -> Bool {
-            var frame = [UInt8](repeating: 0, count: treeLeft.count * 3)
-            frame[led * 3] = 255
-            return Mapping.spot(lit: DemoCamera.photo(of: ["demo-tree-left": frame], from: .front), dark: dark) != nil
-        }
-        let near = treeLeft.indices.filter { treeLeft[$0].z > 0.5 }
-        let far = treeLeft.indices.filter { treeLeft[$0].z < -0.5 }
+        let pose = DemoCamera.pose(scan: 0)
+        let near = treeLeft.filter { $0.z > 0.5 }
+        let far = treeLeft.filter { $0.z < -0.5 }
         #expect(!near.isEmpty && !far.isEmpty)
-        #expect(near.allSatisfy(found))
-        #expect(!far.contains(where: found))
-        #expect(treeLeft.allSatisfy { place in Side.allCases.contains { DemoCamera.sees(place, from: $0) } })
+        #expect(near.allSatisfy { DemoCamera.spot(of: $0, from: pose) != nil })
+        #expect(far.allSatisfy { DemoCamera.spot(of: $0, from: pose) == nil })
+    }
+
+    @Test nonisolated func standsSomewhereNewForEachScan() {
+        let centers = (0..<DemoCamera.turns.count).map { DemoCamera.pose(scan: $0).center }
+        #expect(Set(centers.map { [$0.x.rounded(), $0.z.rounded()] }).count == centers.count)
+        #expect(DemoCamera.pose(scan: DemoCamera.turns.count).center == centers[0])
     }
 
     @Test func seesWhatLiveShows() async throws {
         let model = AppModel.demo()
         let camera = try #require(model.demoCamera(for: .light("demo-tree-left")))
         let preview = try LivePreview(sender: model.packets())
-        func photo(lighting led: Int?) async throws -> LumaImage {
+        func photo(lighting led: Int?) async throws -> Photo {
             var frame = [UInt8](repeating: 0, count: 400 * 3)
             if let led { frame[led * 3 + 1] = 255 }
             try await preview.show(fps: 30, model.lightGroup(.light("demo-tree-left")).liveFrames([frame]))
-            return try await camera.photo(from: .right)
+            return try await camera.photo(scan: 2)
         }
         let dark = try await photo(lighting: nil)
-        let spot = try #require(Mapping.spot(lit: try await photo(lighting: 350), dark: dark))
+        let lit = try await photo(lighting: 350)
         try await preview.stop()
-        let place = DemoCamera.spot(of: treeLeft[350], from: .right)
-        #expect(abs(spot.x - place.x) < 1.0 / 160)
-        #expect(abs(spot.y - place.y) < 1.0 / 160)
+        let spots = Mapping.spots(in: Mapping.glow(of: lit, since: dark), width: lit.width, height: lit.height)
+        let place = try #require(DemoCamera.spot(of: treeLeft[350], from: DemoCamera.pose(scan: 2)))
+        #expect(spots.count == 1)
+        #expect(spots.allSatisfy { hypot($0.x - place.x, $0.y - place.y) < 1.0 / Double(DemoCamera.height) })
     }
 
     @Test func pointsAtTheLightsOfTheTarget() throws {

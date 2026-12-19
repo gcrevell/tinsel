@@ -1,7 +1,7 @@
 import SwiftUI
 import TinselKit
 
-/// Every group and light, and whether each knows where its LEDs are in 3D.
+/// Every group and light, and whether each knows where its LEDs are.
 struct MapList: View {
     @Environment(AppModel.self) private var model
     @State private var setup: Target?
@@ -19,7 +19,7 @@ struct MapList: View {
                             IconTile(systemImage: "camera.viewfinder")
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Map your lights in 3D").font(.headline)
-                                Text("Tinsel lights each LED in turn and finds it with the camera, so patterns follow the real shape of your tree.")
+                                Text("Tinsel flashes the LEDs in colors and finds each one with the camera, so patterns follow the real shape of your tree.")
                                     .font(.subheadline)
                                     .foregroundStyle(Color.textSecondary)
                             }
@@ -108,11 +108,11 @@ struct MapRow: View {
     @ViewBuilder private func pill(_ state: TargetState) -> some View {
         if case .offline = state {
             StatusPill(text: "Offline", tint: .stateWarning)
-        } else if let mapped = model.isMapped(target) {
-            if mapped {
-                StatusPill(text: "Mapped in 3D")
-            } else {
-                StatusPill(text: "Not mapped", tint: .textMuted, dot: false)
+        } else if let mapped = model.mapState(of: target) {
+            switch mapped {
+            case .inDepth: StatusPill(text: "Mapped in 3D")
+            case .flat: StatusPill(text: "Mapped flat", tint: .stateInfo)
+            case .unmapped: StatusPill(text: "Not mapped", tint: .textMuted, dot: false)
             }
         }
     }
