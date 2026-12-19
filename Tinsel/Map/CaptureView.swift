@@ -38,7 +38,8 @@ struct CaptureView: View {
             if let preview {
                 CameraPreview(session: preview).ignoresSafeArea()
             }
-            FoundSpots(view: shown, marksNewest: current != nil).ignoresSafeArea()
+            FoundSpots(view: shown, newest: current.flatMap { $0.spots.isEmpty ? nil : "LED \(place(of: $0.spots.count - 1).number)" })
+                .ignoresSafeArea()
             GuideLine().ignoresSafeArea()
             VStack(spacing: 12) {
                 HStack {
@@ -157,13 +158,19 @@ struct CaptureView: View {
         .frame(maxWidth: 540)
     }
 
-    private func status(lighting led: Int, of total: Int) -> some View {
+    /// The number of an LED of the side on its own light, and that light's name.
+    private func place(of led: Int) -> (number: Int, light: String) {
         var start = 0
-        let light = model.members(of: target).first { light in
+        for light in model.members(of: target) {
+            if led < start + light.ledCount { return (led - start + 1, light.name) }
             start += light.ledCount
-            return led < start
         }
-        var text = "\(pausedAt == nil ? "Lighting" : "Paused at") LED \(led - start + (light?.ledCount ?? 0) + 1) on \(light?.name ?? "")"
+        return (led + 1, "")
+    }
+
+    private func status(lighting led: Int, of total: Int) -> some View {
+        let (number, light) = place(of: led)
+        var text = "\(pausedAt == nil ? "Lighting" : "Paused at") LED \(number) on \(light)"
         if led > 0, pausedAt == nil {
             let left = Duration.seconds(Date.now.timeIntervalSince(started) / Double(led) * Double(total - led))
             text += " · about \(left.formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated, maximumUnitCount: 1))) left on this side"
@@ -229,10 +236,10 @@ struct CaptureView: View {
     }
 }
 
-/// Each LED found so far where the camera saw it.
+/// Each LED found so far where the camera saw it, with `newest` marking the last one if it was found.
 struct FoundSpots: View {
     let view: MappingView?
-    let marksNewest: Bool
+    let newest: String?
 
     var body: some View {
         Canvas { context, size in
@@ -245,8 +252,8 @@ struct FoundSpots: View {
                 context.stroke(Path(ellipseIn: CGRect(x: at.x - 3.5, y: at.y - 3.5, width: 7, height: 7)),
                                with: .color(Color.stateSuccess.opacity(0.75)), lineWidth: 1.2)
             }
-            guard marksNewest, let newest = view.spots.last.flatMap(\.self) else { return }
-            let at = point(newest)
+            guard let newest, let spot = view.spots.last.flatMap(\.self) else { return }
+            let at = point(spot)
             var corners = Path()
             for (dx, dy) in [(-1.0, -1.0), (1, -1), (-1, 1), (1, 1)] {
                 let corner = CGPoint(x: at.x + dx * 22, y: at.y + dy * 22)
@@ -255,6 +262,7 @@ struct FoundSpots: View {
                 corners.addLine(to: CGPoint(x: corner.x, y: corner.y - dy * 10))
             }
             context.stroke(corners, with: .color(Color.synAmber), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            context.draw(Text(newest).font(.caption2.weight(.bold)).foregroundStyle(Color.synAmber), at: CGPoint(x: at.x, y: at.y - 32))
         }
         .accessibilityHidden(true)
     }
