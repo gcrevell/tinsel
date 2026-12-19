@@ -19,11 +19,12 @@ public protocol MappingCamera: Sendable {
 
 extension AppModel {
     /// Finds each LED of `target` from one side of the tree. It photographs the tree with every LED off, then lights
-    /// each LED on its own in realtime and photographs it. `progress` hears the side so far after each LED.
+    /// each LED on its own in realtime and photographs it. `progress` hears the side so far after each LED, and the
+    /// next LED waits for it to return, so it can pause the side.
     /// The lights go back to what they were playing after, even when the camera fails or the task is canceled.
     /// The camera's guide line is the middle of each photo.
     public func capture(
-        _ target: Target, from side: Side, with camera: any MappingCamera, progress: (MappingView) -> Void = { _ in }
+        _ target: Target, from side: Side, with camera: any MappingCamera, progress: (MappingView) async -> Void = { _ in }
     ) async throws -> MappingView {
         try await stopLive()
         let group = lightGroup(target)
@@ -47,7 +48,7 @@ extension AppModel {
                     throw LightError("The camera turned partway through the side. Hold it the same way, then try again.")
                 }
                 view.spots.append(await Task.detached { Mapping.spot(lit: lit, dark: dark) }.value)
-                progress(view)
+                await progress(view)
             }
             try await preview.stop()
             return view
