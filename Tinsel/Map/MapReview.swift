@@ -49,11 +49,15 @@ struct MapReview: View {
                                 .listRowInsets(EdgeInsets())
                                 .listRowBackground(Color.clear)
                         } footer: {
-                            if let failure {
-                                Label(failure, systemImage: "exclamationmark.triangle.fill")
-                                    .foregroundStyle(Color.stateWarning)
-                                    .padding(.top, 6)
+                            Group {
+                                if let failure {
+                                    Label(failure, systemImage: "exclamationmark.triangle.fill")
+                                        .foregroundStyle(Color.stateWarning)
+                                } else {
+                                    Label(keepsOldLayout, systemImage: "clock.arrow.circlepath")
+                                }
                             }
+                            .padding(.top, 6)
                         }
                     }
                     .themedListBackground()
@@ -93,6 +97,12 @@ struct MapReview: View {
                 .foregroundStyle(Color.textSecondary)
         }
         .padding(.vertical, 4)
+    }
+
+    private var keepsOldLayout: String {
+        let names = model.members(of: target).map(\.name)
+        let keeps = names.count == 1 ? "keeps its" : "keep their"
+        return "\(names.formatted(.list(type: .and))) \(keeps) old layout too, so you can restore it from Map if this one looks wrong."
     }
 
     private func row(_ index: Int) -> some View {

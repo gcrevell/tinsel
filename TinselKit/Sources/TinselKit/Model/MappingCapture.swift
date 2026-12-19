@@ -65,13 +65,39 @@ extension AppModel {
         }.value
     }
 
-    /// Writes each light of `target` its share of `layout`, then reads the layouts back.
-    /// It keeps each light's layout from before in the library first, so it can be restored.
+    /// Writes each light of `target` its share of `layout`. It keeps each light's layout from before first, so it can be restored.
     public func saveLayout(_ layout: MappedLayout, for target: Target) async throws {
         let group = lightGroup(target)
-        let old = Dictionary(uniqueKeysWithValues: zip(members(of: target).map(\.id), try await group.layouts()))
-        change { $0.oldLayouts.merge(old) { $1 } }
+        keepLayouts(try await group.layouts(), of: target)
         try await group.setLayout(layout.points)
+        await reloadLayouts(target)
+    }
+
+    /// Whether every light of `target` has a layout from before it was last mapped.
+    public func hasOldLayout(_ target: Target) -> Bool {
+        let members = members(of: target)
+        return !members.isEmpty && members.allSatisfy { library.oldLayouts[$0.id] != nil }
+    }
+
+    /// Writes each light of `target` back its layout from before it was last mapped. Once they're written, it keeps
+    /// the layouts they replaced in their place, so restoring again undoes it and a failed restore can be tried again.
+    public func restoreOldLayout(for target: Target) async throws {
+        guard hasOldLayout(target) else {
+            throw LightError("\(name(of: target)) has no layout from before it was mapped. Map it again instead.")
+        }
+        let group = lightGroup(target)
+        let replaced = try await group.layouts()
+        try await group.restore(members(of: target).compactMap { library.oldLayouts[$0.id] })
+        keepLayouts(replaced, of: target)
+        await reloadLayouts(target)
+    }
+
+    private func keepLayouts(_ old: [Layout], of target: Target) {
+        let ids = members(of: target).map(\.id)
+        change { $0.oldLayouts.merge(zip(ids, old)) { $1 } }
+    }
+
+    private func reloadLayouts(_ target: Target) async {
         for light in members(of: target) { layouts[light.id] = nil }
         await loadLayouts(target)
     }

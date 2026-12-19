@@ -37,7 +37,8 @@ actor FakeLight: LightTransport {
         codes[path] = code
     }
 
-    func answer(_ path: String, status: Int) {
+    /// Answers every call to `path`, or only those of one method given as "POST led/layout/full", with `status`.
+    func answer(_ path: String, status: Int?) {
         statuses[path] = status
     }
 
@@ -68,7 +69,7 @@ actor FakeLight: LightTransport {
         if !openPaths.contains(request.path) && request.token != token {
             return LightResponse(status: 401, body: Data())
         }
-        if let status = statuses[request.path] {
+        if let status = statuses["\(request.method) \(request.path)"] ?? statuses[request.path] {
             return LightResponse(status: status, body: Data())
         }
         let body = request.body.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
