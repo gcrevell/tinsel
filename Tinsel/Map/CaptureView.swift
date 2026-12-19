@@ -23,14 +23,17 @@ struct CaptureView: View {
     @State private var preview: AVCaptureSession?
 
     var body: some View {
-        if let layout = review {
-            MapReview(target: target, views: views, layout: layout, close: close) { side in
-                if side == nil { views = [] }
-                (review, retaking, cameraOpen, preview) = (nil, side, false, nil)
+        ZStack {
+            if let layout = review {
+                MapReview(target: target, views: views, layout: layout, close: close) { side in
+                    if side == nil { views = [] }
+                    (review, retaking, cameraOpen, preview) = (nil, side, false, nil)
+                }
+            } else {
+                capture
             }
-        } else {
-            capture
         }
+        .onDisappear { Task { try? await model.endMapping() } }
     }
 
     private var capture: some View {
@@ -124,7 +127,7 @@ struct CaptureView: View {
             } else if current == nil, let next {
                 Text(retaking != nil ? "Go back to where you stood for side \(next + 1)."
                     : views.isEmpty ? "Stand back so the whole tree is in the picture."
-                    : "Side \(views.count) done. Walk a quarter of the way around the tree to the right.")
+                    : "Side \(views.count) done. The LEDs no side has found are lit red. Walk a quarter of the way around the tree to the right.")
                     .font(.footnote)
                     .foregroundStyle(Color.textSecondary)
                 Button("Start Side \(next + 1)", systemImage: "camera.fill") { attempt += 1 }
@@ -192,6 +195,7 @@ struct CaptureView: View {
         } catch {
             failure = error.localizedDescription
         }
+        try? await model.showUnmapped(target, after: views)
     }
 
     /// The side to map next: the one being retaken, or the first not mapped yet.
@@ -213,6 +217,7 @@ struct CaptureView: View {
             failure = error.localizedDescription
         }
         current = nil
+        try? await model.showUnmapped(target, after: views)
     }
 
     /// Holds the LED that's lit until resumed, and leaves the paused time out of the estimate of what's left.

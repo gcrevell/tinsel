@@ -77,8 +77,58 @@ struct MappingCaptureTests {
             #expect(abs(spot!.x - (Double(x) + 0.5) / 32) < 0.001, "LED \(led)")
             #expect(abs(spot!.y - (Double(y) + 0.5) / 32) < 0.001, "LED \(led)")
         }
+        #expect(await first.mode == "rt")
+        try await model.endMapping()
         #expect(await first.mode == "movie")
         #expect(await second.mode == "movie")
+    }
+
+    @Test func remembersWhatTheLightsPlayedBeforeTheFirstSide() async throws {
+        let model = try await model()
+        await first.set(mode: "effect")
+        let camera = GridCamera(shown: shown, hosts: ["first", "second"])
+        let front = try await model.capture(.group(tree.id), from: .front, with: camera)
+        try await model.showUnmapped(.group(tree.id), after: [front])
+        _ = try await model.capture(.group(tree.id), from: .right, with: camera)
+        try await model.endMapping()
+        #expect(await first.mode == "effect")
+        #expect(await second.mode == "movie")
+    }
+
+    @Test func lightsTheLEDsNoSideFoundInRed() async throws {
+        let model = try await model()
+        let grid = (0..<8).map { Spot(x: Double($0 % 4) / 10, y: Double($0 / 4) / 10) }
+        var front = MappingView(side: .front, center: 0.5, spots: grid)
+        var right = MappingView(side: .right, center: 0.5, spots: grid)
+        front.spots[1] = nil
+        (front.spots[6], right.spots[6]) = (nil, nil)
+        try await model.showUnmapped(.group(tree.id), after: [front, right])
+        while shown.count("first") == 0 || shown.count("second") == 0 { try await Task.sleep(for: .milliseconds(2)) }
+        let (off, red): ([UInt8], [UInt8]) = ([0, 0, 0], [255, 0, 0])
+        #expect(shown.frames.withLock { $0["first"]!.bytes } == off + off + off + off)
+        #expect(shown.frames.withLock { $0["second"]!.bytes } == off + off + red + off)
+        #expect(await first.mode == "rt")
+        try await model.endMapping()
+        #expect(await first.mode == "movie")
+    }
+
+    @Test func startsNoLightingOnceCanceled() async throws {
+        let model = try await model()
+        let lighting = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await model.showUnmapped(.group(tree.id), after: [])
+        }
+        await #expect(throws: CancellationError.self) { try await lighting.value }
+        #expect(model.mapping == nil)
+        #expect(await first.mode == "movie")
+    }
+
+    @Test func lightsEveryLEDBeforeTheFirstSide() async throws {
+        let model = try await model()
+        try await model.showUnmapped(.group(tree.id), after: [])
+        while shown.count("first") == 0 { try await Task.sleep(for: .milliseconds(2)) }
+        #expect(shown.frames.withLock { $0["first"]!.bytes } == Array([[UInt8]](repeating: [255, 0, 0], count: 4).joined()))
+        try await model.endMapping()
     }
 
     @Test func waitsForProgressBeforeTheNextLED() async throws {
@@ -93,17 +143,18 @@ struct MappingCaptureTests {
         #expect(photosWhileWaiting == Array(repeating: 0, count: 8))
     }
 
-    @Test func putsTheLightsBackWhenTheCameraFails() async throws {
+    @Test func putsTheLightsBackAfterTheCameraFails() async throws {
         let model = try await model()
         let camera = GridCamera(shown: shown, hosts: ["first", "second"], failingOn: 3)
         await #expect(throws: LightError("The camera stopped")) {
             try await model.capture(.group(tree.id), from: .front, with: camera)
         }
+        try await model.endMapping()
         #expect(await first.mode == "movie")
         #expect(await second.mode == "movie")
     }
 
-    @Test func putsTheLightsBackWhenCanceled() async throws {
+    @Test func putsTheLightsBackAfterACanceledSide() async throws {
         let model = try await model()
         let camera = GridCamera(shown: shown, hosts: ["first", "second"])
         let capturing = Task {
@@ -112,6 +163,7 @@ struct MappingCaptureTests {
             }
         }
         await #expect(throws: CancellationError.self) { try await capturing.value }
+        try await model.endMapping()
         #expect(await first.mode == "movie")
         #expect(await second.mode == "movie")
     }
@@ -121,6 +173,7 @@ struct MappingCaptureTests {
         await #expect(throws: LightError("The camera turned partway through the side. Hold it the same way, then try again.")) {
             try await model.capture(.group(tree.id), from: .front, with: TurningCamera())
         }
+        try await model.endMapping()
         #expect(await first.mode == "movie")
         #expect(await second.mode == "movie")
     }
