@@ -19,6 +19,7 @@ struct StudioView: View {
                             .padding(16)
                         List {
                             Section("Effect") { EffectGrid() }.panelRow()
+                            Section("\(studio.effect.name) Settings") { EffectSettings() }.panelRow()
                         }
                         .themedListBackground()
                         .frame(width: isWide ? 380 : nil)
