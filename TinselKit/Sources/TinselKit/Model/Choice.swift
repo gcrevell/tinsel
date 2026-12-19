@@ -1,9 +1,11 @@
 import Foundation
 
-/// A color or built-in effect to show on every LED.
+/// A color, built-in effect or stored movie to show on every LED.
 public enum Choice: Equatable, Sendable {
     case color(RGB)
     case effect(Int)
+    /// The movie by name, since each light in a group stores its share under its own ID.
+    case movie(String)
 
     public var color: RGB? {
         if case .color(let rgb) = self { rgb } else { nil }
@@ -11,6 +13,10 @@ public enum Choice: Equatable, Sendable {
 
     public var effectID: Int? {
         if case .effect(let id) = self { id } else { nil }
+    }
+
+    public var movieName: String? {
+        if case .movie(let name) = self { name } else { nil }
     }
 }
 
@@ -26,6 +32,7 @@ extension AppModel {
             switch choice {
             case .color(let rgb): await setColor(target, to: rgb)
             case .effect(let id): await perform(target) { try await $0.playEffect(id) }
+            case .movie(let name): await playMovie(name, on: target)
             }
             if sending[target]?.number == number { choosing[target] = nil }
         })
