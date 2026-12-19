@@ -12,6 +12,7 @@ struct CaptureView: View {
     @State private var current: MappingView?
     @State private var failure: String?
     @State private var attempt = 0
+    @State private var started = Date.now
 
     var body: some View {
         ZStack {
@@ -81,6 +82,9 @@ struct CaptureView: View {
             }
             ProgressView(value: Double(done), total: Double(max(total, 1)))
                 .tint(Color.accentPrimary)
+            if let current, failure == nil {
+                status(lighting: current.spots.count, of: total)
+            }
             if let failure {
                 Label(failure, systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote)
@@ -111,10 +115,27 @@ struct CaptureView: View {
         .frame(maxWidth: 540)
     }
 
+    private func status(lighting led: Int, of total: Int) -> some View {
+        var start = 0
+        let light = model.members(of: target).first { light in
+            start += light.ledCount
+            return led < start
+        }
+        var text = "Lighting LED \(led - start + (light?.ledCount ?? 0) + 1) on \(light?.name ?? "")"
+        if led > 0 {
+            let left = Duration.seconds(Date.now.timeIntervalSince(started) / Double(led) * Double(total - led))
+            text += " · about \(left.formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated, maximumUnitCount: 1))) left on this side"
+        }
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Circle().fill(Color.stateSuccess).frame(width: 7, height: 7)
+            Text(text).font(.footnote).foregroundStyle(Color.textSecondary)
+        }
+    }
+
     private func captureSide() async {
         guard views.count < sides.count else { return }
         let side = sides[views.count]
-        (failure, current) = (nil, MappingView(side: side, center: 0.5, spots: []))
+        (failure, current, started) = (nil, MappingView(side: side, center: 0.5, spots: []), .now)
         do {
             views.append(try await model.capture(target, from: side, with: camera) { current = $0 })
         } catch {
