@@ -151,7 +151,7 @@ public final class AppModel {
         change { $0.removeGroup(id) }
     }
 
-    private func change(_ edit: (inout Library) throws -> Void) rethrows {
+    func change(_ edit: (inout Library) throws -> Void) rethrows {
         try edit(&library)
         guard let file else { return }
         do {

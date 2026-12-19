@@ -86,6 +86,12 @@ struct LibraryTests {
         #expect(try file.load() == library)
     }
 
+    @Test func loadsALibraryFromBeforeItKeptOldLayouts() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        try Data(#"{"lights": [], "groups": []}"#.utf8).write(to: url)
+        #expect(try LibraryFile(url: url).load() == Library())
+    }
+
     @Test func namesAFileItCantRead() throws {
         let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
         try Data("{".utf8).write(to: url)
