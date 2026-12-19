@@ -36,6 +36,7 @@ public final class AppModel {
     @ObservationIgnored private let transport: any LightTransport
     @ObservationIgnored let packets: @Sendable () throws -> any PacketSender
     @ObservationIgnored var live: LivePreview?
+    @ObservationIgnored var demoFrames: DemoFrames?
     @ObservationIgnored private var connections: [String: Light] = [:]
     /// What each light was playing the last time it was on, to go back to when it's turned on.
     @ObservationIgnored var lastOnModes: [String: LightMode] = [:]
