@@ -7,9 +7,7 @@ struct MapSetupSheet: View {
     @Environment(\.dismiss) private var dismiss
     let target: Target
     @State private var sides = 4
-    @State private var capturing = false
-
-    private var camera: (any MappingCamera)? { model.demoCamera(for: target) }
+    @State private var capture: Capture?
 
     var body: some View {
         NavigationStack {
@@ -40,19 +38,17 @@ struct MapSetupSheet: View {
                     tip("iphone.gen3", "Hold steady", "Keep the tree's center on the guide line until the side is done.")
                 }
                 .panelRow()
-                if camera != nil {
+                if model.demoCamera(for: target) != nil || PhoneCamera.isAvailable {
                     Section {
-                        Button("Open Camera", systemImage: "camera.fill") { capturing = true }
+                        Button("Open Camera", systemImage: "camera.fill") { openCamera() }
                             .buttonStyle(PrimaryButtonStyle())
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
                     }
                 }
             }
-            .fullScreenCover(isPresented: $capturing) {
-                if let camera {
-                    CaptureView(target: target, sides: sides == 4 ? Side.allCases : [.front, .right], camera: camera) { dismiss() }
-                }
+            .fullScreenCover(item: $capture) { capture in
+                CaptureView(target: target, sides: sides == 4 ? Side.allCases : [.front, .right], camera: capture.camera) { dismiss() }
             }
             .themedListBackground()
             .listSectionSpacing(.compact)
@@ -64,6 +60,17 @@ struct MapSetupSheet: View {
                 }
             }
         }
+    }
+
+    private func openCamera() {
+        let camera: any MappingCamera = if let demo = model.demoCamera(for: target) { demo } else { PhoneCamera() }
+        capture = Capture(camera: camera)
+    }
+
+    /// The camera a capture view maps with, made once when it opens.
+    private struct Capture: Identifiable {
+        let id = UUID()
+        let camera: any MappingCamera
     }
 
     private func tip(_ symbol: String, _ title: String, _ text: String) -> some View {

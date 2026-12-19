@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import TinselKit
 
@@ -14,9 +15,14 @@ struct CaptureView: View {
     @State private var attempt = 0
     @State private var started = Date.now
     @State private var saving = false
+    @State private var cameraOpen = false
+    @State private var preview: AVCaptureSession?
 
     var body: some View {
         ZStack {
+            if let preview {
+                CameraPreview(session: preview).ignoresSafeArea()
+            }
             FoundSpots(view: current ?? views.last, marksNewest: current != nil).ignoresSafeArea()
             GuideLine().ignoresSafeArea()
             VStack(spacing: 12) {
@@ -50,8 +56,13 @@ struct CaptureView: View {
         .foregroundStyle(Color.textPrimary)
         .environment(\.colorScheme, .dark)
         .statusBarHidden()
-        .task(id: attempt) { if attempt > 0 { await captureSide() } }
+        .task(id: attempt) { if cameraOpen { await captureSide() } else { await openCamera() } }
         .task(id: saving) { if saving { await save() } }
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            (camera as? PhoneCamera)?.stop()
+        }
     }
 
     private var sidePill: some View {
@@ -104,6 +115,7 @@ struct CaptureView: View {
                     .foregroundStyle(Color.textSecondary)
                 Button("Start Side \(views.count + 1)", systemImage: "camera.fill") { attempt += 1 }
                     .buttonStyle(PrimaryButtonStyle())
+                    .disabled(!cameraOpen)
             } else if current == nil {
                 Button(saving ? "Saving…" : "Done") { saving = true }
                     .buttonStyle(PrimaryButtonStyle())
@@ -137,6 +149,19 @@ struct CaptureView: View {
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
             Circle().fill(Color.stateSuccess).frame(width: 7, height: 7)
             Text(text).font(.footnote).foregroundStyle(Color.textSecondary)
+        }
+    }
+
+    private func openCamera() async {
+        failure = nil
+        do {
+            if let phone = camera as? PhoneCamera {
+                try await phone.start()
+                preview = phone.session
+            }
+            cameraOpen = true
+        } catch {
+            failure = error.localizedDescription
         }
     }
 
